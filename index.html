@@ -28,7 +28,7 @@
   .in{background:var(--p);color:#fff}
   .out{background:#EFE8F3;color:var(--pd)}
   button:disabled{opacity:.45}
-  .msg{font-size:14px;text-align:center;padding:10px;border-radius:12px;display:none;margin-top:12px}
+  .msg{white-space:pre-line;font-size:14px;text-align:center;padding:10px;border-radius:12px;display:none;margin-top:12px}
   .msg.show{display:block}
   .msg.ok{background:#E8F5E9;color:var(--ok)}
   .msg.err{background:#FDECEA;color:var(--bad)}
@@ -38,6 +38,10 @@
   .consent li{font-size:14px;margin:6px 0 6px 18px;line-height:1.5}
   .full{width:100%;margin-top:12px}
   .hide{display:none}
+  .seg{display:grid;grid-template-columns:1fr 1fr;background:#EFE8F3;border-radius:16px;padding:4px;margin-bottom:12px}
+  .seg button{font-size:15px;padding:12px 6px;border-radius:12px;background:transparent;color:var(--pd)}
+  .seg button.on{background:#fff;box-shadow:0 1px 3px rgba(78,34,99,.18)}
+  .badge{font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:#E3F2FD;color:#1565C0;margin-left:6px}
   .spin{text-align:center;padding:60px 0;color:#888}
 </style>
 </head>
@@ -55,7 +59,7 @@
     <ul>
       <li>เก็บตำแหน่งเฉพาะตอนที่คุณกดเช็คอิน/เช็คเอาท์ ไม่มีการติดตามตลอดเวลา</li>
       <li>สิ่งที่เก็บ: เวลา พิกัด และความแม่นยำของ GPS</li>
-      <li>ใช้เพื่อดูการเข้างานและการทำงานนอกสถานที่</li>
+      <li>ใช้เพื่อดูการเข้างาน การทำงานนอกสถานที่ และการ WFH</li>
       <li>ผู้ที่ดูได้: ผู้ดูแลระบบเท่านั้น เพื่อนร่วมทีมไม่เห็น</li>
       <li>ขอดูหรือลบข้อมูลของตัวเอง ทักในแชท iDEKTEP Internal ได้</li>
     </ul>
@@ -70,6 +74,10 @@
     <div class="card">
       <div class="row"><span>เข้างาน</span><b id="tin">–</b></div>
       <div class="row"><span>เลิกงาน</span><b id="tout">–</b></div>
+    </div>
+    <div class="seg" id="seg">
+      <button id="mSite" class="on">🏢 เข้าที่ทำงาน</button>
+      <button id="mWfh">🏠 WFH</button>
     </div>
     <div class="btns">
       <button class="in" id="btnIn">📍 เช็คอิน</button>
@@ -90,6 +98,8 @@ const $ = (id) => document.getElementById(id);
 const TH_M = ["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."];
 const TH_D = ["อาทิตย์","จันทร์","อังคาร","พุธ","พฤหัสบดี","ศุกร์","เสาร์"];
 let idToken = null;
+let mode = "site";
+function setMode(m){ mode = m; $("mSite").classList.toggle("on", m==="site"); $("mWfh").classList.toggle("on", m==="wfh"); $("btnIn").textContent = m==="wfh" ? "🏠 เช็คอิน WFH" : "📍 เช็คอิน"; }
 
 function tick(){
   const d = new Date();
@@ -107,7 +117,8 @@ async function call(action, body={}){
 function render(st){
   $("hello").textContent = `สวัสดี ${st.nick || st.name || ""}`;
   $("meta").textContent = [st.emp, st.dept, st.sites].filter(Boolean).join(" · ");
-  $("tin").textContent = st.in || "ยังไม่เช็คอิน";
+  $("tin").innerHTML = st.in ? `${st.in}${st.mode==="wfh" ? '<span class="badge">🏠 WFH</span>' : ""}` : "ยังไม่เช็คอิน";
+  if (st.in) { setMode(st.mode || "site"); $("seg").classList.add("hide"); } else $("seg").classList.remove("hide");
   $("tout").textContent = st.out || "–";
   $("tin").style.color = st.in ? "var(--ok)" : "#888";
   $("tout").style.color = st.out ? "var(--ok)" : "#888";
@@ -129,10 +140,10 @@ async function check(kind){
   try {
     const p = await getPos();
     msg("กำลังบันทึก…");
-    const r = await call("check", { kind, lat: p.coords.latitude, lng: p.coords.longitude, acc: Math.round(p.coords.accuracy) });
+    const r = await call("check", { kind, mode, lat: p.coords.latitude, lng: p.coords.longitude, acc: Math.round(p.coords.accuracy) });
     if (!r.ok) throw new Error(r.error || "บันทึกไม่สำเร็จ");
     render(r);
-    msg(`✅ ${kind==="in"?"เช็คอิน":"เช็คเอาท์"}แล้ว ${r.time}${r.hours ? ` · รวม ${r.hours}` : ""}${r.acc ? ` · ความแม่นยำ ±${r.acc} ม.` : ""}`, "ok");
+    msg(`✅ ${kind==="in"?(r.mode==="wfh"?"เช็คอิน WFH":"เช็คอิน"):"เช็คเอาท์"}แล้ว ${r.time}${r.hours ? ` · รวม ${r.hours}` : ""}${r.acc ? ` · ความแม่นยำ ±${r.acc} ม.` : ""}${kind==="in" && r.mode==="wfh" && !r.wfhReq ? "\n⚠️ ยังไม่พบคำขอ WFH ของวันนี้ อย่าลืมยื่นในฟอร์มลา" : ""}`, "ok");
   } catch (e) {
     msg(`❌ ${e.message}`, "err");
   } finally {
@@ -163,6 +174,8 @@ async function start(){
 }
 $("btnConsent").onclick = async () => { $("btnConsent").disabled = true; const r = await call("consent"); if (r.ok) show("app"); else { $("btnConsent").disabled = false; alert(r.error || "บันทึกไม่สำเร็จ"); } };
 $("btnIn").onclick = () => check("in");
+$("mSite").onclick = () => setMode("site");
+$("mWfh").onclick = () => setMode("wfh");
 $("btnOut").onclick = () => check("out");
 $("btnClose").onclick = () => { try { liff.closeWindow(); } catch { history.back(); } };
 start();

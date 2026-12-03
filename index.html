@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>เช็คอิน · iDEKTEP</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600&display=swap" rel="stylesheet">
+<script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<style>
+  :root{--p:#7B3F98;--pd:#4E2263;--g:#C8B27A;--bg:#F4EFF7;--ok:#2E7D32;--warn:#B7791F;--bad:#C0392B}
+  *{box-sizing:border-box;margin:0}
+  body{font-family:Prompt,system-ui,sans-serif;background:var(--bg);color:#222;min-height:100vh;padding:env(safe-area-inset-top) 0 24px}
+  header{background:linear-gradient(150deg,var(--p),var(--pd));color:#fff;padding:22px 20px 26px;border-radius:0 0 28px 28px}
+  header small{color:var(--g);font-weight:600;letter-spacing:.5px}
+  header h1{font-size:22px;font-weight:600;margin-top:4px}
+  header p{font-size:13px;opacity:.85;margin-top:2px}
+  main{padding:16px}
+  .card{background:#fff;border-radius:20px;padding:18px;margin-bottom:14px;box-shadow:0 1px 0 #e6daee}
+  .clock{text-align:center}
+  .clock .t{font-size:44px;font-weight:600;color:var(--pd);line-height:1.1}
+  .clock .d{font-size:14px;color:#777}
+  .row{display:flex;justify-content:space-between;padding:8px 0;font-size:15px}
+  .row+.row{border-top:1px solid #f0eaf3}
+  .row b{font-weight:600}
+  .btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  button{font:inherit;font-weight:600;font-size:17px;border:0;border-radius:16px;padding:18px 10px;cursor:pointer}
+  .in{background:var(--p);color:#fff}
+  .out{background:#EFE8F3;color:var(--pd)}
+  button:disabled{opacity:.45}
+  .msg{font-size:14px;text-align:center;padding:10px;border-radius:12px;display:none;margin-top:12px}
+  .msg.show{display:block}
+  .msg.ok{background:#E8F5E9;color:var(--ok)}
+  .msg.err{background:#FDECEA;color:var(--bad)}
+  .msg.info{background:#FFF8E6;color:var(--warn)}
+  .note{font-size:12px;color:#888;text-align:center;line-height:1.6}
+  .consent h2{font-size:17px;color:var(--pd);margin-bottom:8px}
+  .consent li{font-size:14px;margin:6px 0 6px 18px;line-height:1.5}
+  .full{width:100%;margin-top:12px}
+  .hide{display:none}
+  .spin{text-align:center;padding:60px 0;color:#888}
+</style>
+</head>
+<body>
+<header>
+  <small>iDEKTEP · ทีมงาน</small>
+  <h1 id="hello">กำลังโหลด…</h1>
+  <p id="meta">&nbsp;</p>
+</header>
+<main>
+  <div id="loading" class="spin">กำลังเชื่อมต่อ LINE…</div>
+
+  <div id="consent" class="card consent hide">
+    <h2>🔒 แจ้งการเก็บข้อมูลตำแหน่ง</h2>
+    <ul>
+      <li>เก็บตำแหน่งเฉพาะตอนที่คุณกดเช็คอิน/เช็คเอาท์ ไม่มีการติดตามตลอดเวลา</li>
+      <li>สิ่งที่เก็บ: เวลา พิกัด และความแม่นยำของ GPS</li>
+      <li>ใช้เพื่อดูการเข้างานและการทำงานนอกสถานที่</li>
+      <li>ผู้ที่ดูได้: ผู้ดูแลระบบเท่านั้น เพื่อนร่วมทีมไม่เห็น</li>
+      <li>ขอดูหรือลบข้อมูลของตัวเอง ทักในแชท iDEKTEP Internal ได้</li>
+    </ul>
+    <button class="in full" id="btnConsent">✅ รับทราบ</button>
+  </div>
+
+  <div id="app" class="hide">
+    <div class="card clock">
+      <div class="t" id="now">--:--</div>
+      <div class="d" id="today">&nbsp;</div>
+    </div>
+    <div class="card">
+      <div class="row"><span>เข้างาน</span><b id="tin">–</b></div>
+      <div class="row"><span>เลิกงาน</span><b id="tout">–</b></div>
+    </div>
+    <div class="btns">
+      <button class="in" id="btnIn">📍 เช็คอิน</button>
+      <button class="out" id="btnOut">🏁 เช็คเอาท์</button>
+    </div>
+    <div class="msg" id="msg"></div>
+    <p class="note" style="margin-top:16px">🔒 ตำแหน่งเห็นเฉพาะผู้ดูแลระบบ<br>อย่าลืมลงเวลาใน Timesheet ตามปกติ</p>
+  </div>
+
+  <div id="blocked" class="card hide">
+    <p id="blockedText" style="text-align:center;line-height:1.7"></p>
+    <button class="out full" id="btnClose">กลับไปที่แชท</button>
+  </div>
+</main>
+<script>
+const API = "https://nboweompvewjvsxxpsbc.supabase.co/functions/v1/line-webhook";
+const $ = (id) => document.getElementById(id);
+const TH_M = ["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."];
+const TH_D = ["อาทิตย์","จันทร์","อังคาร","พุธ","พฤหัสบดี","ศุกร์","เสาร์"];
+let idToken = null;
+
+function tick(){
+  const d = new Date();
+  $("now").textContent = d.toLocaleTimeString("th-TH",{hour:"2-digit",minute:"2-digit",hour12:false});
+  $("today").textContent = `วัน${TH_D[d.getDay()]}ที่ ${d.getDate()} ${TH_M[d.getMonth()]} ${d.getFullYear()+543}`;
+}
+function show(id){ ["loading","consent","app","blocked"].forEach(x=>$(x).classList.toggle("hide", x!==id)); }
+function msg(text, kind="info"){ const m=$("msg"); m.textContent=text; m.className=`msg show ${kind}`; }
+function block(text){ $("blockedText").textContent=text; show("blocked"); }
+
+async function call(action, body={}){
+  const r = await fetch(`${API}?liff=${action}`, { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({ idToken, ...body }) });
+  return r.json();
+}
+function render(st){
+  $("hello").textContent = `สวัสดี ${st.nick || st.name || ""}`;
+  $("meta").textContent = [st.emp, st.dept, st.sites].filter(Boolean).join(" · ");
+  $("tin").textContent = st.in || "ยังไม่เช็คอิน";
+  $("tout").textContent = st.out || "–";
+  $("tin").style.color = st.in ? "var(--ok)" : "#888";
+  $("tout").style.color = st.out ? "var(--ok)" : "#888";
+}
+
+function getPos(){
+  return new Promise((res, rej) => {
+    if (!navigator.geolocation) return rej(new Error("อุปกรณ์นี้ไม่รองรับ GPS"));
+    navigator.geolocation.getCurrentPosition(res, (e) => rej(new Error(
+      e.code === 1 ? "ยังไม่ได้อนุญาตตำแหน่ง กรุณาเปิดสิทธิ์ตำแหน่งให้แอป LINE แล้วลองใหม่" :
+      e.code === 3 ? "หาตำแหน่งไม่ทัน ลองใหม่อีกครั้งในที่โล่ง" : "หาตำแหน่งไม่ได้ ลองใหม่อีกครั้ง")),
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+  });
+}
+
+async function check(kind){
+  $("btnIn").disabled = $("btnOut").disabled = true;
+  msg("กำลังหาตำแหน่ง…");
+  try {
+    const p = await getPos();
+    msg("กำลังบันทึก…");
+    const r = await call("check", { kind, lat: p.coords.latitude, lng: p.coords.longitude, acc: Math.round(p.coords.accuracy) });
+    if (!r.ok) throw new Error(r.error || "บันทึกไม่สำเร็จ");
+    render(r);
+    msg(`✅ ${kind==="in"?"เช็คอิน":"เช็คเอาท์"}แล้ว ${r.time}${r.hours ? ` · รวม ${r.hours}` : ""}${r.acc ? ` · ความแม่นยำ ±${r.acc} ม.` : ""}`, "ok");
+  } catch (e) {
+    msg(`❌ ${e.message}`, "err");
+  } finally {
+    $("btnIn").disabled = $("btnOut").disabled = false;
+  }
+}
+
+async function start(){
+  tick(); setInterval(tick, 1000);
+  try {
+    const cfg = await (await fetch(`${API}?liff=config`)).json();
+    await liff.init({ liffId: cfg.liffId });
+    if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; }
+    idToken = liff.getIDToken();
+    const st = await call("me");
+    if (!st.ok) {
+      $("hello").textContent = "ยังใช้ไม่ได้";
+      return block(st.reason === "not_linked"
+        ? "บัญชี LINE นี้ยังไม่ได้ยืนยันตัวตนทีมงาน\nกลับไปที่แชท iDEKTEP Internal แล้วกด \"ทีมงาน\" เพื่อยืนยันตัวตนก่อน"
+        : (st.error || "เกิดข้อผิดพลาด กรุณาลองใหม่"));
+    }
+    render(st);
+    if (!st.consent) show("consent"); else show("app");
+  } catch (e) {
+    $("hello").textContent = "เชื่อมต่อไม่สำเร็จ";
+    block("เปิดหน้านี้จากแอป LINE บนมือถือ แล้วลองใหม่อีกครั้ง");
+  }
+}
+$("btnConsent").onclick = async () => { $("btnConsent").disabled = true; const r = await call("consent"); if (r.ok) show("app"); else { $("btnConsent").disabled = false; alert(r.error || "บันทึกไม่สำเร็จ"); } };
+$("btnIn").onclick = () => check("in");
+$("btnOut").onclick = () => check("out");
+$("btnClose").onclick = () => { try { liff.closeWindow(); } catch { history.back(); } };
+start();
+</script>
+</body>
+</html>

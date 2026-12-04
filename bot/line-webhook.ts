@@ -507,16 +507,22 @@ async function onAnnouncements(token: string, uid: string) {
   const { data } = await sb.from("announcements").select("id, title, body, posted_at").eq("active", true).order("posted_at", { ascending: false }).limit(5);
   const isAdmin = uid === ADMIN;
   if (!(data ?? []).length) return reply(token, [text("ยังไม่มีประกาศ")]);
+  const liffId = await cfg("liff_checkin_id");
+  const preview = (b: string) => { const t = String(b).replace(/\n{2,}/g, "\n").split("\n").slice(0, 3).join("\n"); return t.length > 140 ? t.slice(0, 140) + "…" : t; };
   const bubbles = (data ?? []).map((a: any) => {
     const d = bkk(new Date(a.posted_at));
+    const more = liffId ? `https://liff.line.me/${liffId}/ann.html?id=${a.id}` : null;
     return {
       type: "bubble",
       header: { type: "box", layout: "vertical", backgroundColor: PURPLE, paddingAll: "16px", contents: [
         { type: "text", text: a.title, color: "#FFFFFF", weight: "bold", size: "md", wrap: true },
         { type: "text", text: `${d.getUTCDate()} ${TH_MONTH[d.getUTCMonth()]} ${d.getUTCFullYear() + 543}`, color: GOLD, size: "xs", margin: "xs" },
       ] },
-      body: { type: "box", layout: "vertical", contents: [{ type: "text", text: String(a.body).slice(0, 1800), size: "sm", color: "#333333", wrap: true }] },
-      ...(isAdmin ? { footer: { type: "box", layout: "vertical", contents: [{ type: "text", text: `#${a.id} · ลบ: พิมพ์ "ลบประกาศ ${a.id}"`, size: "xxs", color: "#999999", align: "center" }] } } : {}),
+      body: { type: "box", layout: "vertical", contents: [{ type: "text", text: more ? preview(a.body) : String(a.body).slice(0, 1800), size: "sm", color: "#333333", wrap: true }] },
+      footer: { type: "box", layout: "vertical", spacing: "sm", contents: [
+        ...(more ? [{ type: "button", style: "primary", color: PURPLE, height: "sm", action: { type: "uri", label: "อ่านต่อ", uri: more } }] : []),
+        ...(isAdmin ? [{ type: "text", text: `#${a.id} · ลบ: พิมพ์ "ลบประกาศ ${a.id}"`, size: "xxs", color: "#999999", align: "center" }] : []),
+      ] },
     };
   });
   return reply(token, [flex("ประกาศ", carousel(bubbles))]);
@@ -863,6 +869,10 @@ async function liffApi(req: Request, action: string) {
   const emp = await ownLink(uid);
   if (!emp) return jres({ ok: false, reason: "not_linked" });
   if (action === "me") return jres(await liffStatus(uid, emp));
+  if (action === "ann") {
+    const { data } = await sb.from("announcements").select("id, title, body, posted_at").eq("active", true).order("posted_at", { ascending: false }).limit(30);
+    return jres({ ok: true, admin: uid === ADMIN, items: data ?? [] });
+  }
   if (action === "consent") {
     await sb.from("checkin_consent").upsert({ line_user_id: uid, emp_id: emp, at: new Date().toISOString(), notice_version: "v1" });
     await audit(uid, emp, "checkin_consent", { version: "v1", via: "liff" });

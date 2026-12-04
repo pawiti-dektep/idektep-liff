@@ -152,6 +152,13 @@ async function check(kind){
 }
 
 async function start(){
+  // Deep links like liff.line.me/<id>/ann.html land here first; let LIFF forward to that page.
+  const fwd = new URLSearchParams(location.search).get("liff.state");
+  if (fwd && fwd !== "/" && !fwd.startsWith("/?") && !fwd.startsWith("?")) {
+    $("hello").textContent = "กำลังเปิด…"; $("loading").textContent = "กำลังเปิดหน้า…";
+    try { const c = await (await fetch(`${API}?liff=config`)).json(); await liff.init({ liffId: c.liffId }); } catch (_) {}
+    return;
+  }
   tick(); setInterval(tick, 1000);
   try {
     const cfg = await (await fetch(`${API}?liff=config`)).json();

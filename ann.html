@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ประกาศ · iDEKTEP</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600&display=swap" rel="stylesheet">
+<script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<style>
+  :root{--p:#7B3F98;--pd:#4E2263;--g:#C8B27A;--bg:#F4EFF7;--line:#EFE8F3}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:Prompt,system-ui,sans-serif;background:var(--bg);color:#2a2a2a;min-height:100vh;padding-bottom:32px;-webkit-text-size-adjust:100%}
+  header{background:linear-gradient(150deg,var(--p),var(--pd));color:#fff;padding:20px 20px 24px;border-radius:0 0 28px 28px;position:relative}
+  header small{display:block;color:var(--g);font-weight:600;letter-spacing:.5px}
+  header h1{font-size:21px;font-weight:600;margin-top:4px;line-height:1.35}
+  header p{font-size:13px;opacity:.85;margin-top:4px}
+  .back{display:inline-flex;align-items:center;gap:4px;color:#fff;font:inherit;font-size:14px;background:rgba(255,255,255,.16);border:0;border-radius:999px;padding:6px 12px;margin-bottom:10px;cursor:pointer}
+  main{padding:16px}
+  .card{background:#fff;border-radius:20px;padding:18px;margin-bottom:12px;box-shadow:0 1px 0 #e6daee}
+  .item{display:block;width:100%;text-align:left;font:inherit;border:0;cursor:pointer}
+  .item h2{font-size:16px;font-weight:600;color:var(--pd);line-height:1.4}
+  .item .d{font-size:12px;color:#9a8aa5;margin-top:2px}
+  .item .pv{font-size:14px;color:#555;margin-top:8px;line-height:1.6;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .item .go{font-size:13px;color:var(--p);font-weight:600;margin-top:10px}
+  .new{font-size:11px;font-weight:600;background:var(--g);color:#fff;border-radius:999px;padding:1px 8px;margin-left:6px;vertical-align:2px}
+  article{font-size:15.5px;line-height:1.75}
+  article p{margin:0 0 12px}
+  article h3{font-size:15px;font-weight:600;color:var(--pd);margin:18px 0 8px;padding-top:14px;border-top:1px solid var(--line)}
+  article h3:first-child{margin-top:0;padding-top:0;border-top:0}
+  article ul{list-style:none;margin:0 0 12px}
+  article li{padding:6px 0 6px 16px;position:relative}
+  article li::before{content:"";position:absolute;left:2px;top:16px;width:6px;height:6px;border-radius:50%;background:var(--g)}
+  .rows{display:flex;flex-direction:column;gap:8px;margin:0 0 12px}
+  .rw{display:flex;gap:12px;align-items:flex-start;background:#FAF7FC;border-radius:14px;padding:10px 12px}
+  .rw .k{flex:0 0 auto;min-width:92px;font-weight:600;color:var(--pd);font-size:14px;line-height:1.5}
+  .rw .v{font-size:14.5px;line-height:1.5}
+  .meta{font-size:12px;color:#9a8aa5;text-align:center;margin-top:6px}
+  .spin,.empty{text-align:center;padding:60px 16px;color:#888;line-height:1.7}
+  .hide{display:none!important}
+  .admin{font-size:12px;color:#999;text-align:center;margin-top:10px}
+  .close{display:block;width:100%;font:inherit;font-weight:600;font-size:15px;border:0;border-radius:16px;padding:14px;background:var(--line);color:var(--pd);margin-top:4px;cursor:pointer}
+</style>
+</head>
+<body>
+<header>
+  <button class="back hide" id="back">‹ ประกาศทั้งหมด</button>
+  <small>iDEKTEP · ประกาศ</small>
+  <h1 id="title">กำลังโหลด…</h1>
+  <p id="sub">&nbsp;</p>
+</header>
+<main>
+  <div id="loading" class="spin">กำลังเชื่อมต่อ LINE…</div>
+  <div id="list" class="hide"></div>
+  <div id="detail" class="hide">
+    <div class="card"><article id="body"></article></div>
+    <p class="admin hide" id="adminNote"></p>
+  </div>
+  <div id="blocked" class="empty hide"></div>
+  <button class="close hide" id="closeBtn">กลับไปที่แชท</button>
+</main>
+<script>
+const API = "https://nboweompvewjvsxxpsbc.supabase.co/functions/v1/line-webhook";
+const $ = (id) => document.getElementById(id);
+const TH_M = ["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."];
+let items = [], isAdmin = false;
+
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+const thDate = (iso) => { const d = new Date(iso); return `${d.getDate()} ${TH_M[d.getMonth()]} ${d.getFullYear()+543}`; };
+const isNew = (iso) => Date.now() - Date.parse(iso) < 3 * 86400000;
+function show(id){ ["loading","list","detail","blocked"].forEach(x => $(x).classList.toggle("hide", x !== id)); }
+
+// Turn plain announcement text into readable blocks:
+// blank line = new paragraph; "- " lines = list; "- A – B" lines = two-column rows;
+// a short line followed by a list = section heading.
+function renderBody(text){
+  const paras = String(text).replace(/\r/g, "").split(/\n{2,}/);
+  let html = "";
+  for (const para of paras) {
+    const lines = para.split("\n").map(l => l.trim()).filter(Boolean);
+    if (!lines.length) continue;
+    const isItem = (l) => /^[-•]\s+/.test(l);
+    let i = 0;
+    if (lines.length > 1 && !isItem(lines[0]) && lines[0].length <= 60 && (isItem(lines[1]) || /^\p{Extended_Pictographic}/u.test(lines[0]))) {
+      html += `<h3>${esc(lines[0])}</h3>`; i = 1;
+    }
+    let buf = [];
+    const flushText = () => { if (buf.length) { html += `<p>${buf.map(esc).join("<br>")}</p>`; buf = []; } };
+    while (i < lines.length) {
+      if (isItem(lines[i])) {
+        flushText();
+        const its = [];
+        while (i < lines.length && isItem(lines[i])) { its.push(lines[i].replace(/^[-•]\s+/, "")); i++; }
+        const pairs = its.map(t => t.split(/\s+[–—]\s+/));
+        if (pairs.every(p => p.length === 2)) {
+          html += `<div class="rows">${pairs.map(([k, v]) => `<div class="rw"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div></div>`).join("")}</div>`;
+        } else {
+          html += `<ul>${its.map(t => `<li>${esc(t)}</li>`).join("")}</ul>`;
+        }
+      } else { buf.push(lines[i]); i++; }
+    }
+    flushText();
+  }
+  return html;
+}
+
+function preview(text){ return String(text).replace(/^[-•]\s+/gm, "").replace(/\n+/g, " ").slice(0, 160); }
+
+function renderList(){
+  $("back").classList.add("hide");
+  $("title").textContent = "ประกาศ";
+  $("sub").textContent = items.length ? `${items.length} รายการ · ล่าสุดอยู่บนสุด` : " ";
+  if (!items.length) { $("list").innerHTML = `<div class="empty">ยังไม่มีประกาศ</div>`; show("list"); return; }
+  $("list").innerHTML = items.map(a => `
+    <button class="card item" data-id="${a.id}">
+      <h2>${esc(a.title)}${isNew(a.posted_at) ? '<span class="new">ใหม่</span>' : ""}</h2>
+      <div class="d">${thDate(a.posted_at)}</div>
+      <div class="pv">${esc(preview(a.body))}</div>
+      <div class="go">อ่านต่อ ›</div>
+    </button>`).join("");
+  document.querySelectorAll(".item").forEach(b => b.onclick = () => openItem(Number(b.dataset.id), true));
+  show("list");
+  window.scrollTo(0, 0);
+}
+
+function openItem(id, push){
+  const a = items.find(x => x.id === id);
+  if (!a) return renderList();
+  $("back").classList.toggle("hide", items.length < 2);
+  $("title").textContent = a.title;
+  $("sub").textContent = `ประกาศเมื่อ ${thDate(a.posted_at)}`;
+  $("body").innerHTML = renderBody(a.body);
+  $("adminNote").textContent = `#${a.id} · ลบได้โดยพิมพ์ "ลบประกาศ ${a.id}" ในแชท`;
+  $("adminNote").classList.toggle("hide", !isAdmin);
+  show("detail");
+  window.scrollTo(0, 0);
+  if (push) history.pushState({ id }, "", `?id=${id}`);
+}
+
+function block(t){ $("title").textContent = "ยังเปิดไม่ได้"; $("blocked").textContent = t; show("blocked"); $("closeBtn").classList.remove("hide"); }
+
+async function start(){
+  try {
+    const cfg = await (await fetch(`${API}?liff=config`)).json();
+    await liff.init({ liffId: cfg.liffId });
+    if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; }
+    const r = await (await fetch(`${API}?liff=ann`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ idToken: liff.getIDToken() }) })).json();
+    if (!r.ok) return block(r.reason === "not_linked"
+      ? "บัญชี LINE นี้ยังไม่ได้ยืนยันตัวตนทีมงาน\nกลับไปที่แชท iDEKTEP Internal แล้วกด \"ทีมงาน\" ก่อน"
+      : (r.error || "เกิดข้อผิดพลาด กรุณาลองใหม่"));
+    items = r.items || []; isAdmin = !!r.admin;
+    $("closeBtn").classList.remove("hide");
+    const id = Number(new URLSearchParams(location.search).get("id"));
+    if (id && items.some(x => x.id === id)) { history.replaceState({ id }, "", `?id=${id}`); openItem(id, false); }
+    else renderList();
+  } catch (e) {
+    block("เปิดหน้านี้จากแอป LINE บนมือถือ แล้วลองใหม่อีกครั้ง");
+  }
+}
+$("back").onclick = () => { history.pushState({}, "", location.pathname); renderList(); };
+window.onpopstate = (e) => { if (e.state && e.state.id) openItem(e.state.id, false); else renderList(); };
+$("closeBtn").onclick = () => { try { liff.closeWindow(); } catch { history.back(); } };
+start();
+</script>
+</body>
+</html>

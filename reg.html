@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ทะเบียน · iDEKTEP</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600&display=swap" rel="stylesheet">
+<script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<style>
+  :root{--p:#7B3F98;--pd:#4E2263;--g:#C8B27A;--bg:#F4EFF7;--line:#EFE8F3}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:Prompt,system-ui,sans-serif;background:var(--bg);color:#2a2a2a;min-height:100vh;padding-bottom:32px;-webkit-text-size-adjust:100%}
+  header{background:linear-gradient(150deg,var(--p),var(--pd));color:#fff;padding:18px 16px 16px;border-radius:0 0 24px 24px;position:sticky;top:0;z-index:5}
+  header small{display:block;color:var(--g);font-weight:600;letter-spacing:.5px}
+  header h1{font-size:20px;font-weight:600;margin:2px 0 12px}
+  .tabs{display:grid;grid-template-columns:1fr 1fr;background:rgba(255,255,255,.14);border-radius:14px;padding:4px;margin-bottom:10px}
+  .tabs button{font:inherit;font-size:15px;font-weight:600;border:0;border-radius:10px;padding:9px;background:transparent;color:#fff;cursor:pointer}
+  .tabs button.on{background:#fff;color:var(--pd)}
+  input[type=search]{width:100%;font:inherit;font-size:15px;border:0;border-radius:12px;padding:10px 14px;background:#fff;color:#222;outline:none}
+  main{padding:14px 14px 0}
+  .chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none}
+  .chips::-webkit-scrollbar{display:none}
+  .chip{flex:0 0 auto;font:inherit;font-size:13px;border:1px solid #e2d6ea;background:#fff;color:var(--pd);border-radius:999px;padding:5px 12px;cursor:pointer;white-space:nowrap}
+  .chip.on{background:var(--p);border-color:var(--p);color:#fff}
+  .count{font-size:12px;color:#8a7a96;margin:2px 2px 8px}
+  .grp{font-size:13px;font-weight:600;color:var(--pd);margin:14px 2px 6px;display:flex;justify-content:space-between}
+  .grp span{color:#9a8aa5;font-weight:500}
+  .card{background:#fff;border-radius:16px;padding:12px 14px;margin-bottom:8px;box-shadow:0 1px 0 #e6daee}
+  .person{display:flex;gap:12px;align-items:center}
+  .av{flex:0 0 42px;height:42px;border-radius:50%;background:var(--line);color:var(--pd);display:flex;align-items:center;justify-content:center;font-weight:600;font-size:16px}
+  .pn{font-weight:600;font-size:15.5px;color:#222}
+  .pf{font-size:12.5px;color:#888}
+  .pp{font-size:13px;color:#555;margin-top:2px}
+  .tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+  .tag{font-size:11.5px;background:#FAF7FC;color:#6b5a78;border-radius:6px;padding:1px 7px}
+  .proj{cursor:pointer}
+  .ph{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+  .pt{font-weight:600;font-size:15px;line-height:1.4}
+  .st{flex:0 0 auto;font-size:11.5px;font-weight:600;border-radius:999px;padding:2px 9px;color:#fff}
+  .pm{font-size:12.5px;color:#777;margin-top:4px;line-height:1.6}
+  .pd{font-size:13.5px;color:#444;margin-top:8px;line-height:1.6;border-top:1px solid var(--line);padding-top:8px;white-space:pre-line}
+  .empty,.spin{text-align:center;padding:50px 16px;color:#888;line-height:1.7}
+  .note{font-size:12px;color:#9a8aa5;text-align:center;margin:10px 0}
+  .hide{display:none!important}
+  .close{display:block;width:100%;font:inherit;font-weight:600;font-size:15px;border:0;border-radius:16px;padding:14px;background:var(--line);color:var(--pd);margin-top:12px;cursor:pointer}
+</style>
+</head>
+<body>
+<header>
+  <small>iDEKTEP · ทะเบียน</small>
+  <h1 id="title">กำลังโหลด…</h1>
+  <div class="tabs"><button id="tTeam">👥 ทีม</button><button id="tProj">🗂 โปรเจ็ค</button></div>
+  <input type="search" id="q" placeholder="ค้นหา…" autocomplete="off">
+</header>
+<main>
+  <div id="loading" class="spin">กำลังเชื่อมต่อ LINE…</div>
+  <div id="team" class="hide">
+    <div class="chips" id="teamBy"></div>
+    <div id="teamList"></div>
+  </div>
+  <div id="proj" class="hide">
+    <div class="chips" id="projView"></div>
+    <div class="chips" id="projCat"></div>
+    <div id="projList"></div>
+  </div>
+  <div id="blocked" class="empty hide"></div>
+  <button class="close hide" id="closeBtn">กลับไปที่แชท</button>
+</main>
+<script>
+const API = "https://nboweompvewjvsxxpsbc.supabase.co/functions/v1/line-webhook";
+const $ = (id) => document.getElementById(id);
+const TH_M = ["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."];
+const ST = { "In Progress":["กำลังทำ","#2E7D32"], "To Do":["ยังไม่เริ่ม","#777777"], "On Hold":["พักไว้","#B7791F"], "Done":["เสร็จแล้ว","#1565C0"], "Idea":["ไอเดีย","#9E9E9E"] };
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+const dShort = (s) => { if (!s) return ""; const [y,m,d] = s.split("-").map(Number); return `${d} ${TH_M[m-1]} ${String(y+543).slice(2)}`; };
+const sites = (s) => String(s ?? "").split(/[,\s]+/).filter(Boolean);
+let idToken = null, tab = "team", team = null, proj = null, projAll = false;
+let teamBy = "dept", projView = "doing", projCat = "";
+const open = new Set();
+
+function chips(el, opts, cur, on){
+  el.innerHTML = opts.map(([v, label]) => `<button class="chip${v===cur?" on":""}" data-v="${esc(v)}">${esc(label)}</button>`).join("");
+  el.querySelectorAll(".chip").forEach(b => b.onclick = () => on(b.dataset.v));
+}
+const match = (q, ...fields) => !q || fields.join(" ").toLowerCase().includes(q);
+
+function renderTeam(){
+  const q = $("q").value.trim().toLowerCase();
+  chips($("teamBy"), [["dept","ตามแผนก"],["site","ตามสาขา"],["az","ก–ฮ"]], teamBy, v => { teamBy = v; renderTeam(); });
+  const list = team.filter(s => match(q, s.nick_name, s.full_name_th, s.position, s.dept, s.sites));
+  const groups = {};
+  for (const s of list) {
+    const keys = teamBy === "dept" ? [s.dept || "อื่นๆ"] : teamBy === "site" ? (sites(s.sites).length ? sites(s.sites) : ["ไม่ระบุสาขา"]) : ["ทั้งหมด"];
+    for (const k of keys) (groups[k] ??= []).push(s);
+  }
+  const person = (s) => `<div class="card person"><div class="av">${esc((s.nick_name || "?").slice(0,1))}</div><div>
+    <div class="pn">${esc(s.nick_name || "-")}</div>
+    ${s.full_name_th ? `<div class="pf">${esc(s.full_name_th)}</div>` : ""}
+    ${s.position ? `<div class="pp">${esc(s.position)}</div>` : ""}
+    <div class="tags">${teamBy !== "dept" && s.dept ? `<span class="tag">${esc(s.dept)}</span>` : ""}${teamBy !== "site" ? sites(s.sites).map(x => `<span class="tag">📍 ${esc(x)}</span>`).join("") : ""}</div>
+  </div></div>`;
+  const ents = Object.entries(groups).sort((a, b) => b[1].length - a[1].length);
+  $("teamList").innerHTML = !list.length ? `<div class="empty">ไม่พบรายชื่อที่ค้นหา</div>` :
+    `<div class="count">${list.length} คน</div>` + ents.map(([k, l]) => `${teamBy==="az" ? "" : `<div class="grp">${esc(k)}<span>${l.length} คน</span></div>`}${l.map(person).join("")}`).join("");
+}
+
+function renderProj(){
+  const q = $("q").value.trim().toLowerCase();
+  const views = [["mine","👤 ของฉัน"],["doing","🚀 กำลังทำ"],["all","ทั้งหมด"]];
+  chips($("projView"), views.map(([v,l]) => [v, `${l} (${proj.filter(p => v==="mine" ? p.mine : v==="doing" ? p.status==="In Progress" : true).length})`]), projView, v => { projView = v; renderProj(); });
+  const base = proj.filter(p => projView==="mine" ? p.mine : projView==="doing" ? p.status==="In Progress" : true);
+  const cats = [...new Set(base.map(p => p.category).filter(Boolean))];
+  if (projCat && !cats.includes(projCat)) projCat = "";
+  chips($("projCat"), [["","ทุกหมวด"], ...cats.map(c => [c, `${c} (${base.filter(p => p.category===c).length})`])], projCat, v => { projCat = v; renderProj(); });
+  const list = base.filter(p => (!projCat || p.category === projCat) && match(q, p.name, p.category, p.owner, (p.members||[]).join(" "), p.sites, p.descr));
+  $("projList").innerHTML = (projAll ? `<div class="note">แอดมินเห็นทั้งหมด · 🔒 = ซ่อนจากทีม</div>` : "") + (!list.length
+    ? `<div class="empty">${projView==="mine" && !q ? "ยังไม่มีโปรเจ็คที่ระบุชื่อคุณ" : "ไม่พบโปรเจ็ค"}</div>`
+    : `<div class="count">${list.length} โปรเจ็ค · แตะเพื่อดูรายละเอียด</div>` + list.map((p, i) => {
+      const [t, c] = ST[p.status] || [p.status || "-", "#777"];
+      const key = p.name; const isOpen = open.has(key);
+      const meta = [p.category, p.owner ? `👤 ${p.owner}` : "", p.due ? `⏰ ${dShort(p.due)}` : "", sites(p.sites).length ? `📍 ${sites(p.sites).join(", ")}` : ""].filter(Boolean).map(esc).join(" · ");
+      return `<div class="card proj" data-k="${esc(key)}"><div class="ph"><div class="pt">${p.hidden ? "🔒 " : ""}${esc(p.name)}</div><span class="st" style="background:${c}">${esc(t)}</span></div>
+        <div class="pm">${meta}</div>
+        ${isOpen ? `<div class="pd">${p.descr ? esc(p.descr) : "ยังไม่มีรายละเอียด"}${(p.members||[]).length ? `\n\n👥 สมาชิก: ${esc(p.members.join(", "))}` : ""}</div>` : ""}
+      </div>`; }).join(""));
+  document.querySelectorAll(".proj").forEach(el => el.onclick = () => { const k = el.dataset.k; open.has(k) ? open.delete(k) : open.add(k); renderProj(); });
+}
+
+async function call(action){
+  const r = await fetch(`${API}?liff=${action}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ idToken }) });
+  return r.json();
+}
+function block(t){ $("title").textContent = "ยังเปิดไม่ได้"; $("blocked").textContent = t; ["loading","team","proj"].forEach(x => $(x).classList.add("hide")); $("blocked").classList.remove("hide"); $("closeBtn").classList.remove("hide"); }
+
+async function setTab(t){
+  tab = t; $("q").value = "";
+  $("tTeam").classList.toggle("on", t==="team"); $("tProj").classList.toggle("on", t==="proj");
+  $("title").textContent = t==="team" ? "ทะเบียนทีม" : "ทะเบียนโปรเจ็ค";
+  $("q").placeholder = t==="team" ? "ค้นหาชื่อ ชื่อเล่น ตำแหน่ง สาขา…" : "ค้นหาโปรเจ็ค คน หมวด สาขา…";
+  history.replaceState(null, "", `?tab=${t}`);
+  ["team","proj"].forEach(x => $(x).classList.add("hide")); $("loading").classList.remove("hide"); $("loading").textContent = "กำลังโหลด…";
+  try {
+    if (t === "team" && !team) { const r = await call("team"); if (!r.ok) return fail(r); team = r.items || []; }
+    if (t === "proj" && !proj) { const r = await call("proj"); if (!r.ok) return fail(r); proj = r.items || []; projAll = !!r.all; if (!proj.some(p => p.status==="In Progress")) projView = "all"; }
+  } catch (e) { return block("โหลดข้อมูลไม่สำเร็จ ลองปิดแล้วเปิดใหม่"); }
+  $("loading").classList.add("hide"); $(t).classList.remove("hide"); $("closeBtn").classList.remove("hide");
+  t === "team" ? renderTeam() : renderProj();
+}
+function fail(r){ block(r.reason === "not_linked" ? "บัญชี LINE นี้ยังไม่ได้ยืนยันตัวตนทีมงาน\nกลับไปที่แชท iDEKTEP Internal แล้วกด \"ทีมงาน\" ก่อน" : (r.error || "เกิดข้อผิดพลาด กรุณาลองใหม่")); }
+
+async function start(){
+  try {
+    const cfg = await (await fetch(`${API}?liff=config`)).json();
+    await liff.init({ liffId: cfg.liffId });
+    if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; }
+    idToken = liff.getIDToken();
+    setTab(new URLSearchParams(location.search).get("tab") === "proj" ? "proj" : "team");
+  } catch (e) { block("เปิดหน้านี้จากแอป LINE บนมือถือ แล้วลองใหม่อีกครั้ง"); }
+}
+$("tTeam").onclick = () => tab !== "team" && setTab("team");
+$("tProj").onclick = () => tab !== "proj" && setTab("proj");
+$("q").oninput = () => tab === "team" ? renderTeam() : renderProj();
+$("closeBtn").onclick = () => { try { liff.closeWindow(); } catch { history.back(); } };
+start();
+</script>
+</body>
+</html>

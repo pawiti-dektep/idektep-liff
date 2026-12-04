@@ -428,9 +428,12 @@ function onToolsMenu(token: string) {
   })]);
 }
 
-function onDirectoryPick(token: string) {
+async function regLink(tab: "team" | "proj") { const id = await cfg("liff_checkin_id"); return id ? `https://liff.line.me/${id}/reg.html?tab=${tab}` : null; }
+async function onDirectoryPick(token: string) {
+  const full = await regLink("team");
   return reply(token, [flex("ทะเบียนทีม", card("ทะเบียนทีม", "เลือกวิธีดู", [{ left: "ดูรายชื่อทีมงานแยกตามแผนก หรือตามสาขา" }], undefined,
-    [pair(btnMsg("ตามแผนก", "ทะเบียนทีม แผนก", true), btnMsg("ตามสาขา", "ทะเบียนทีม สาขา")), pair(btnMsg("ตารางลาทีม 7 วัน", "ตารางลาทีม"))]))]);
+    [...(full ? [pair(btnUri("📖 เปิดทะเบียนเต็มจอ (ค้นหาได้)", full))] : []),
+     pair(btnMsg("ตามแผนก", "ทะเบียนทีม แผนก", true), btnMsg("ตามสาขา", "ทะเบียนทีม สาขา")), pair(btnMsg("ตารางลาทีม 7 วัน", "ตารางลาทีม"))]))]);
 }
 async function onDirectory(token: string, by: "dept" | "site") {
   const { data } = await sb.from("staff").select("nick_name, full_name_th, dept, position, sites").eq("active", true).order("nick_name");
@@ -478,7 +481,8 @@ async function onProjects(token: string, emp: string, uid: string) {
   const c1 = card("👤 โปรเจ็คของฉัน", sub || "ที่คุณเป็นผู้รับผิดชอบหรือสมาชิก", mine.length ? mine.slice(0, 15).map((p) => projRow(p, true)) : empty("ยังไม่มีโปรเจ็คที่ระบุชื่อคุณ"), sync);
   const c2 = card("🚀 กำลังทำ", `${doing.length} โปรเจ็ค`, doing.length ? doing.slice(0, 15).map((p) => projRow(p, true)) : empty("ยังไม่มีโปรเจ็คที่กำลังทำ"), sync);
   const counts = PROJ_CATS.map((c) => [c, list.filter((p) => p.category === c).length] as const).filter(([, n]) => n);
-  const btns: unknown[] = [];
+  const full = await regLink("proj");
+  const btns: unknown[] = full ? [pair(btnUri("📖 เปิดเต็มจอ (ค้นหา/กรองได้)", full))] : [];
   for (let i = 0; i < counts.length; i += 2) btns.push(pair(...counts.slice(i, i + 2).map(([c, n]) => btnMsg(`${c} (${n})`, `โปรเจ็ค ${c}`))));
   const c3 = { ...card("🗂 ตามหมวด", `ทั้งหมด ${list.length} โปรเจ็ค · แตะหมวดเพื่อดู`, [], undefined, btns), body: { type: "box", layout: "vertical", spacing: "sm", contents: btns.length ? btns : [{ type: "text", text: "ยังไม่มีโปรเจ็ค", size: "sm", color: "#888888" }] } };
   delete (c3 as any).footer;
@@ -869,6 +873,23 @@ async function liffApi(req: Request, action: string) {
   const emp = await ownLink(uid);
   if (!emp) return jres({ ok: false, reason: "not_linked" });
   if (action === "me") return jres(await liffStatus(uid, emp));
+  if (action === "team") {
+    const { data } = await sb.from("staff").select("nick_name, full_name_th, dept, position, sites").eq("active", true).order("nick_name");
+    return jres({ ok: true, items: data ?? [] });
+  }
+  if (action === "proj") {
+    const { list, all } = await loadProjects(uid);
+    const ids = [...new Set(list.flatMap((p) => [p.owner, ...String(p.members ?? "").split(",")]).map((x) => String(x ?? "").trim()).filter(Boolean))];
+    const { data: st } = ids.length ? await sb.from("staff").select("emp_id, nick_name").in("emp_id", ids) : { data: [] as any[] };
+    const nick: Record<string, string> = Object.fromEntries((st ?? []).map((x: any) => [x.emp_id, x.nick_name]));
+    const items = list.sort(projSort).map((p) => {
+      const mem = String(p.members ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+      return { name: p.name, category: p.category, status: p.status, due: p.due_date, sites: p.sites, descr: p.descr, hidden: !p.visible,
+        owner: p.owner ? (nick[p.owner] ?? "") : "", members: mem.map((m) => nick[m] ?? "").filter(Boolean),
+        mine: p.owner === emp || mem.includes(emp) };
+    });
+    return jres({ ok: true, all, items });
+  }
   if (action === "ann") {
     const { data } = await sb.from("announcements").select("id, title, body, posted_at").eq("active", true).order("posted_at", { ascending: false }).limit(30);
     return jres({ ok: true, admin: uid === ADMIN, items: data ?? [] });

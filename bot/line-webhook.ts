@@ -322,10 +322,10 @@ async function onInstallMenus(token: string | null): Promise<string> {
       area(0, H, W, H, "คู่ค้า"), area(W, H, W, H, "ติดต่อเรา"),
     ], "richmenu_guest.jpg");
     const c = [0, 833, 1666], cw = [833, 833, 834];
-    const staff = await makeMenu("Staff v2 (6)", [
+    const staff = await makeMenu("Staff v3 (6)", [
       area(c[0], 0, cw[0], H, "บัญชีของฉัน"), area(c[1], 0, cw[1], H, "ปฏิทิน"), area(c[2], 0, cw[2], H, "ทะเบียนทีม"),
-      area(c[0], H, cw[0], H, "ทะเบียนโปรเจ็ค"), area(c[1], H, cw[1], H, "ทะเบียนหลักสูตร"), area(c[2], H, cw[2], H, "ข้อมูลโครงการ"),
-    ], "richmenu_staff_v2.jpg");
+      area(c[0], H, cw[0], H, "ทะเบียนโปรเจ็ค"), area(c[1], H, cw[1], H, "ทะเบียนหลักสูตร"), area(c[2], H, cw[2], H, "ประกาศ"),
+    ], "richmenu_staff_v3.jpg");
     await setCfg("richmenu_guest", guest);
     await setCfg("richmenu_staff", staff);
     await lineApi(`/v2/bot/user/all/richmenu/${guest}`, { method: "POST" });

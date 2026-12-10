@@ -28,6 +28,7 @@
   .in{background:var(--p);color:#fff}
   .out{background:#EFE8F3;color:var(--pd)}
   button:disabled{opacity:.45}
+  button.done{background:#EDEDED;color:#8A8A8A;opacity:1;font-size:15px}
   .msg{white-space:pre-line;font-size:14px;text-align:center;padding:10px;border-radius:12px;display:none;margin-top:12px}
   .msg.show{display:block}
   .msg.ok{background:#E8F5E9;color:var(--ok)}
@@ -37,7 +38,7 @@
   .consent h2{font-size:17px;color:var(--pd);margin-bottom:8px}
   .consent li{font-size:14px;margin:6px 0 6px 18px;line-height:1.5}
   .full{width:100%;margin-top:12px}
-  .hide{display:none}
+  .hide{display:none!important}
   .seg{display:grid;grid-template-columns:1fr 1fr;background:#EFE8F3;border-radius:16px;padding:4px;margin-bottom:12px}
   .seg button{font-size:15px;padding:12px 6px;border-radius:12px;background:transparent;color:var(--pd)}
   .seg button.on{background:#fff;box-shadow:0 1px 3px rgba(78,34,99,.18)}
@@ -99,7 +100,18 @@ const TH_M = ["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","ม�
 const TH_D = ["อาทิตย์","จันทร์","อังคาร","พุธ","พฤหัสบดี","ศุกร์","เสาร์"];
 let idToken = null;
 let mode = "site";
-function setMode(m){ mode = m; $("mSite").classList.toggle("on", m==="site"); $("mWfh").classList.toggle("on", m==="wfh"); $("btnIn").textContent = m==="wfh" ? "🏠 เช็คอิน WFH" : "📍 เช็คอิน"; }
+let cur = { in: null, out: null };
+function setMode(m){ mode = m; $("mSite").classList.toggle("on", m==="site"); $("mWfh").classList.toggle("on", m==="wfh"); applyButtons(); }
+// Once today's check-in or check-out is used, its button stays disabled and shows the time.
+function applyButtons(){
+  const bi = $("btnIn"), bo = $("btnOut");
+  bi.disabled = !!cur.in;
+  bi.textContent = cur.in ? `✓ เช็คอินแล้ว ${cur.in}` : (mode==="wfh" ? "🏠 เช็คอิน WFH" : "📍 เช็คอิน");
+  bo.disabled = !cur.in || !!cur.out;
+  bo.textContent = cur.out ? `✓ เช็คเอาท์แล้ว ${cur.out}` : "🏁 เช็คเอาท์";
+  bi.classList.toggle("done", !!cur.in); bo.classList.toggle("done", !!cur.out);
+  bo.classList.toggle("in", !!cur.in && !cur.out); bo.classList.toggle("out", !cur.in || !!cur.out);
+}
 
 function tick(){
   const d = new Date();
@@ -122,6 +134,8 @@ function render(st){
   $("tout").textContent = st.out || "–";
   $("tin").style.color = st.in ? "var(--ok)" : "#888";
   $("tout").style.color = st.out ? "var(--ok)" : "#888";
+  cur = { in: st.in || null, out: st.out || null };
+  applyButtons();
 }
 
 function getPos(){
@@ -141,13 +155,13 @@ async function check(kind){
     const p = await getPos();
     msg("กำลังบันทึก…");
     const r = await call("check", { kind, mode, lat: p.coords.latitude, lng: p.coords.longitude, acc: Math.round(p.coords.accuracy) });
-    if (!r.ok) throw new Error(r.error || "บันทึกไม่สำเร็จ");
+    if (!r.ok) { if (r.emp) render(r); throw new Error(r.error || "บันทึกไม่สำเร็จ"); }
     render(r);
     msg(`✅ ${kind==="in"?(r.mode==="wfh"?"เช็คอิน WFH":"เช็คอิน"):"เช็คเอาท์"}แล้ว ${r.time}${r.hours ? ` · รวม ${r.hours}` : ""}${r.acc ? ` · ความแม่นยำ ±${r.acc} ม.` : ""}${kind==="in" && r.mode==="wfh" && !r.wfhReq ? "\n⚠️ ยังไม่พบคำขอ WFH ของวันนี้ อย่าลืมยื่นในฟอร์มลา" : ""}`, "ok");
   } catch (e) {
     msg(`❌ ${e.message}`, "err");
   } finally {
-    $("btnIn").disabled = $("btnOut").disabled = false;
+    applyButtons();
   }
 }
 

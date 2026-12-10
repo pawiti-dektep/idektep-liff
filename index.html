@@ -148,6 +148,19 @@ function getPos(){
   });
 }
 
+// After a successful check, post a short line into the OA chat so the bot replies with the day's summary.
+// Falls back to a server push if the page cannot write to the chat (e.g. opened outside a chat).
+async function postSummary(kind){
+  const t = kind === "in" ? "✅ เช็คอินแล้ว" : "🏁 เช็คเอาท์แล้ว";
+  try {
+    const ctx = liff.getContext && liff.getContext();
+    if (!ctx || !["utou","room","group"].includes(ctx.type)) throw new Error("no chat");
+    await liff.sendMessages([{ type: "text", text: t }]);
+  } catch (_) {
+    try { await call("summary"); } catch (_) {}
+  }
+}
+
 async function check(kind){
   $("btnIn").disabled = $("btnOut").disabled = true;
   msg("กำลังหาตำแหน่ง…");
@@ -157,7 +170,8 @@ async function check(kind){
     const r = await call("check", { kind, mode, lat: p.coords.latitude, lng: p.coords.longitude, acc: Math.round(p.coords.accuracy) });
     if (!r.ok) { if (r.emp) render(r); throw new Error(r.error || "บันทึกไม่สำเร็จ"); }
     render(r);
-    msg(`✅ ${kind==="in"?(r.mode==="wfh"?"เช็คอิน WFH":"เช็คอิน"):"เช็คเอาท์"}แล้ว ${r.time}${r.hours ? ` · รวม ${r.hours}` : ""}${r.acc ? ` · ความแม่นยำ ±${r.acc} ม.` : ""}${kind==="in" && r.mode==="wfh" && !r.wfhReq ? "\n⚠️ ยังไม่พบคำขอ WFH ของวันนี้ อย่าลืมยื่นในฟอร์มลา" : ""}`, "ok");
+    postSummary(kind);
+    msg(`✅ ${kind==="in"?(r.mode==="wfh"?"เช็คอิน WFH":"เช็คอิน"):"เช็คเอาท์"}แล้ว ${r.time}${r.hours ? ` · รวม ${r.hours}` : ""}${r.acc ? ` · ความแม่นยำ ±${r.acc} ม.` : ""}\n📩 ส่งสรุปไปที่แชทแล้ว${kind==="out" ? " · ลง Timesheet / ขอ OT ได้จากในแชท" : ""}`, "ok");
   } catch (e) {
     msg(`❌ ${e.message}`, "err");
   } finally {

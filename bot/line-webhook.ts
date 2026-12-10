@@ -75,8 +75,8 @@ function rowBox(r: Row) {
     type: "box", layout: "horizontal",
     ...(r.uri ? { action: { type: "uri", label: "เปิด", uri: r.uri } } : {}),
     contents: [
-      { type: "text", text: r.left, size: "sm", color: r.uri ? PURPLE : "#333333", flex: 3, wrap: true, weight: r.bold ? "bold" : "regular", ...(r.uri ? { decoration: "underline" } : {}) },
-      ...(r.right !== undefined ? [{ type: "text", text: r.right, size: "sm", color: r.color ?? "#111111", align: "end", flex: 2, weight: "bold", wrap: true }] : []),
+      { type: "text", text: r.left, size: "sm", color: r.uri ? PURPLE : (r.right === undefined || r.right === "") && r.color ? r.color : "#333333", flex: 3, wrap: true, weight: r.bold ? "bold" : "regular", ...(r.uri ? { decoration: "underline" } : {}) },
+      ...(r.right !== undefined && r.right !== "" ? [{ type: "text", text: r.right, size: "sm", color: r.color ?? "#111111", align: "end", flex: 2, weight: "bold", wrap: true }] : []),
     ],
   };
 }
@@ -142,8 +142,9 @@ function onAdminMenu(token: string) {
       { type: "text", text: "เฉพาะผู้ดูแล", color: GOLD, size: "xs" },
     ] },
     body: { type: "box", layout: "vertical", spacing: "sm", contents: [
-      pair(btnMsg("เช็คอินวันนี้", "เช็คอินวันนี้", true)),
+      pair(btnMsg("รออนุมัติ", "รออนุมัติ", true), btnMsg("ติดตั้งเมนูใหม่", "ติดตั้งเมนู")),
       pair(btnMsg("ดูเมนูคนทั่วไป", "ดูเมนูคนทั่วไป"), btnMsg("ดูเมนูพนักงาน", "ดูเมนูพนักงาน")),
+      pair(btnMsg("กลับเมนูของฉัน", "เมนูของฉัน")),
       { type: "text", text: "ดูแทนพนักงาน: พิมพ์ ดูแทน EN670001\nกลับ: พิมพ์ เลิกดูแทน\n\nโพสต์ประกาศ: พิมพ์\nโพสต์ประกาศ\n<หัวข้อ>\n<เนื้อหา>", size: "xs", color: "#666666", wrap: true, margin: "md" },
     ] },
   })]);
@@ -302,20 +303,18 @@ async function setCfg(key: string, value: string) { await sb.from("app_config").
 function area(x: number, y: number, w: number, h: number, t: string) { return { bounds: { x, y, width: w, height: h }, action: { type: "message", text: t } }; }
 async function makeMenu(name: string, areas: unknown[], img: string) {
   const { richMenuId } = await lineApi("/v2/bot/richmenu", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ size: { width: 2500, height: 1686 }, selected: true, name, chatBarText: "เมนู", areas }) });
-  const pic = await fetch(`${Deno.env.get("SUPABASE_URL")}/storage/v1/object/public/line-assets/${img}`);
+  // img: a file in the line-assets bucket, or a full https URL (e.g. a pinned GitHub raw file).
+  const pic = await fetch(img.startsWith("https://") ? img : `${Deno.env.get("SUPABASE_URL")}/storage/v1/object/public/line-assets/${img}`);
   if (!pic.ok) throw new Error(`image ${img} ${pic.status}`);
   await lineApi(`/v2/bot/richmenu/${richMenuId}/content`, { method: "POST", headers: { "Content-Type": "image/jpeg" }, body: await pic.arrayBuffer() }, true);
   return richMenuId as string;
 }
-async function linkStaffMenu(uid: string) {
-  const id = await cfg("richmenu_staff");
-  if (!id) return;
-  try { await lineApi(`/v2/bot/user/${uid}/richmenu/${id}`, { method: "POST" }); } catch (e) { console.error("link menu", e); }
-}
+const MENU_IMG_BASE = "https://raw.githubusercontent.com/pawiti-dektep/idektep-liff/main/menu";
+async function linkStaffMenu(uid: string) { return linkMenuFor(uid); }
 async function onInstallMenus(token: string | null): Promise<string> {
   const done = async (msg: string) => { if (token) await reply(token, [text(msg)]); return msg; };
   try {
-    for (const k of ["richmenu_guest", "richmenu_staff"]) {
+    for (const k of ["richmenu_guest", "richmenu_staff", "richmenu_exec", "richmenu_admin"]) {
       const old = await cfg(k);
       if (old) { try { await lineApi(`/v2/bot/richmenu/${old}`, { method: "DELETE" }); } catch (_) { /* already gone */ } }
     }
@@ -329,13 +328,22 @@ async function onInstallMenus(token: string | null): Promise<string> {
       area(c[0], 0, cw[0], H, "บัญชีของฉัน"), area(c[1], 0, cw[1], H, "ปฏิทิน"), area(c[2], 0, cw[2], H, "ทะเบียนทีม"),
       area(c[0], H, cw[0], H, "ทะเบียนโปรเจ็ค"), area(c[1], H, cw[1], H, "ทะเบียนหลักสูตร"), area(c[2], H, cw[2], H, "ประกาศ"),
     ], "richmenu_staff_v3.jpg");
+    const execTiles = (last: string) => [
+      area(c[0], 0, cw[0], H, "ภาพรวมวันนี้"), area(c[1], 0, cw[1], H, "เช็คอินวันนี้"), area(c[2], 0, cw[2], H, "สรุปลา/OT"),
+      area(c[0], H, cw[0], H, "รออนุมัติ"), area(c[1], H, cw[1], H, "บัญชีของฉัน"), area(c[2], H, cw[2], H, last),
+    ];
+    const exec = await makeMenu("Exec v1 (6)", execTiles("รายงานรายคน"), `${MENU_IMG_BASE}/richmenu_exec_v1.jpg`);
+    const admin = await makeMenu("Admin v1 (6)", execTiles("แอดมิน"), `${MENU_IMG_BASE}/richmenu_admin_v1.jpg`);
     await setCfg("richmenu_guest", guest);
     await setCfg("richmenu_staff", staff);
+    await setCfg("richmenu_exec", exec);
+    await setCfg("richmenu_admin", admin);
     await lineApi(`/v2/bot/user/all/richmenu/${guest}`, { method: "POST" });
-    const { data: links } = await sb.from("line_links").select("line_user_id").eq("status", "active");
-    const ids = (links ?? []).map((l: any) => l.line_user_id);
-    if (ids.length) await lineApi("/v2/bot/richmenu/bulk/link", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ richMenuId: staff, userIds: ids }) });
-    return done((`✅ ติดตั้งเมนูแล้ว\n• เมนูคนทั่วไป (4 ปุ่ม) ตั้งเป็นค่าเริ่มต้น\n• เมนูพนักงาน (6 ปุ่ม) ผูกให้ ${ids.length} คนที่ยืนยันแล้ว\nปิดแล้วเปิดแชทใหม่เพื่อให้เมนูเปลี่ยน`));
+    const { data: links } = await sb.from("line_links").select("line_user_id, emp_id").eq("status", "active");
+    const groups: Record<string, string[]> = { [staff]: [], [exec]: [], [admin]: [] };
+    for (const l of links ?? []) groups[l.line_user_id === ADMIN ? admin : (await isExecEmp(l.emp_id)) ? exec : staff].push(l.line_user_id);
+    for (const [rm, userIds] of Object.entries(groups)) if (userIds.length) await lineApi("/v2/bot/richmenu/bulk/link", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ richMenuId: rm, userIds }) });
+    return done((`✅ ติดตั้งเมนูแล้ว\n• คนทั่วไป: ค่าเริ่มต้น\n• พนักงาน: ${groups[staff].length} คน\n• ผู้บริหาร: ${groups[exec].length} คน\n• แอดมิน: ${groups[admin].length} คน\nปิดแล้วเปิดแชทใหม่เพื่อให้เมนูเปลี่ยน`));
   } catch (e) {
     console.error("install menus", e);
     return done(`❌ ติดตั้งเมนูไม่สำเร็จ: ${String(e).slice(0, 300)}`);
@@ -347,7 +355,7 @@ async function onPreviewMenu(token: string, uid: string, which: "guest" | "staff
   await lineApi(`/v2/bot/user/${uid}/richmenu/${id}`, { method: "POST" });
   return reply(token, [text(which === "guest"
     ? "👁 กำลังดูเมนูแบบคนทั่วไป (ผู้สมัคร/คู่ค้าเห็นแบบนี้)\nปิดแล้วเปิดแชทใหม่ถ้าเมนูยังไม่เปลี่ยน\nพิมพ์ \"ดูเมนูพนักงาน\" เพื่อกลับ"
-    : "กลับเป็นเมนูพนักงานแล้ว")]);
+    : "👁 กำลังดูเมนูพนักงาน\nพิมพ์ \"เมนูของฉัน\" เพื่อกลับเป็นเมนูผู้บริหาร/แอดมิน")]);
 }
 
 async function onMyAccount(token: string, emp: string, uid: string, prefix: unknown[] = []) {
@@ -416,7 +424,7 @@ async function onMyAccount(token: string, emp: string, uid: string, prefix: unkn
       tin ? btnDone(`✓ เช็คอินแล้ว ${hhmm(tin.at)}`) : btnMsg("📍 เช็คอิน", "เช็คอิน", true),
       tout ? btnDone(`✓ เช็คเอาท์แล้ว ${hhmm(tout.at)}`) : tin ? btnMsg("🏁 เช็คเอาท์", "เช็คเอาท์", true) : btnDone("🏁 เช็คเอาท์"),
     ),
-    ...(uid === ADMIN ? [pair(btnMsg("เช็คอินวันนี้ (แอดมิน)", "เช็คอินวันนี้"))] : []),
+
   ]);
   const va = await viewAs(uid);
   if (va) (info as any).footer = { type: "box", layout: "vertical", contents: [{ type: "text", text: `👁 ดูแทน ${name} · พิมพ์ "เลิกดูแทน" เพื่อกลับ`, size: "xxs", color: "#999999", wrap: true, align: "center" }] };
@@ -801,6 +809,189 @@ async function onAdminDecide(token: string, uid: string, approve: boolean, empRa
   if (link.line_user_id !== uid) await push(link.line_user_id, [text(approve ? "คำขอของคุณได้รับการอนุมัติแล้ว กด \"ทีมงาน\" เพื่อเปิดเมนู" : "คำขอยืนยันตัวตนไม่ได้รับการอนุมัติ กรุณาติดต่อผู้ดูแล")]);
 }
 
+// ---------- executive (read-only reports) ----------
+// Roles: admin = ADMIN (everything); exec = emp ids in app_config exec_emp_ids (reports only, no actions).
+async function isExecEmp(emp: string | null) {
+  if (!emp) return false;
+  const list = String((await cfg("exec_emp_ids")) ?? "").split(/[,\s]+/).map((x) => x.trim().toUpperCase()).filter(Boolean);
+  return list.includes(emp.toUpperCase());
+}
+async function roleOf(uid: string): Promise<"admin" | "exec" | "staff" | null> {
+  if (uid === ADMIN) return "admin";
+  const emp = await ownLink(uid);
+  if (!emp) return null;
+  return (await isExecEmp(emp)) ? "exec" : "staff";
+}
+const monthStart = () => `${ymd(bkkNow()).slice(0, 7)}-01`;
+const monthStartUtc = () => new Date(`${monthStart()}T00:00:00+07:00`).toISOString();
+const hrs = (h: number) => `${Math.round(h * 10) / 10} ชม.`;
+const nameOf = (s: any, emp: string) => s?.nick_name || emp;
+
+async function teamBase() {
+  const [{ data: st }, { data: links }, ws] = await Promise.all([
+    sb.from("staff").select("emp_id, nick_name, dept, sites, staff_type").eq("active", true),
+    sb.from("line_links").select("emp_id").eq("status", "active"),
+    cfg("work_start"),
+  ]);
+  const info: Record<string, any> = Object.fromEntries((st ?? []).map((s: any) => [s.emp_id, s]));
+  const linked = new Set((links ?? []).map((l: any) => l.emp_id).filter((e: string) => info[e]));
+  return { info, linked, workStart: ws ?? "09:30" };
+}
+
+async function onExecToday(token: string, role: string) {
+  const d = ymd(bkkNow());
+  const [{ info, linked, workStart }, { data: ck }, { data: lv }] = await Promise.all([
+    teamBase(),
+    sb.from("checkins").select("emp_id, kind, at, mode").gte("at", bkkDayStartUtc()).order("at"),
+    sb.from("leave_records").select("emp_id, nick_name, leave_type, status").neq("status", "Declined").lte("st_date", d).gte("ed_date", d),
+  ]);
+  const first: Record<string, any> = {}, out: Record<string, any> = {};
+  for (const c of ck ?? []) { if (c.kind === "in" && !first[c.emp_id]) first[c.emp_id] = c; if (c.kind === "out") out[c.emp_id] = c; }
+  const ins = Object.keys(first);
+  const late = ins.filter((e) => hhmm(first[e].at) > workStart);
+  const wfh = ins.filter((e) => first[e].mode === "wfh");
+  const leaveRows = (lv ?? []).filter((l: any) => !/work from home/i.test(l.leave_type ?? ""));
+  const onLeave = new Set(leaveRows.map((l: any) => l.emp_id));
+  const missing = [...linked].filter((e) => !first[e] && !onLeave.has(e));
+  const names = (ids: string[]) => ids.map((e) => nameOf(info[e], e)).join(", ") || "-";
+  const rows: Row[] = [
+    { left: "เช็คอินแล้ว", right: `${ins.length} / ${linked.size} คน`, bold: true, color: "#2E7D32" },
+    { left: "🏢 เข้าที่ทำงาน", right: `${ins.length - wfh.length}` },
+    { left: "🏠 WFH", right: `${wfh.length}` },
+    { left: `⏰ มาสาย (หลัง ${workStart})`, right: `${late.length}`, color: late.length ? "#B7791F" : undefined },
+    { left: "🏁 เช็คเอาท์แล้ว", right: `${Object.keys(out).length}` },
+    { left: "🌴 ลาวันนี้", right: `${onLeave.size}` },
+  ];
+  if (late.length) rows.push({ left: `มาสาย: ${late.map((e) => `${nameOf(info[e], e)} ${hhmm(first[e].at)}`).join(", ")}`, color: "#B7791F" });
+  if (leaveRows.length) rows.push({ left: `ลา: ${leaveRows.map((l: any) => `${l.nick_name ?? l.emp_id} (${String(l.leave_type ?? "").replace(/\s*\(.*\)/, "")}${l.status !== "Approved" ? " · รออนุมัติ" : ""})`).join(", ")}`, color: "#555555" });
+  rows.push({ left: `ยังไม่เช็คอิน (${missing.length}): ${names(missing)}`, color: missing.length ? "#C0392B" : "#888888" });
+  const unl = Object.keys(info).length - linked.size;
+  return reply(token, [flex("ภาพรวมวันนี้", card("📊 ภาพรวมวันนี้", `${thDate(d)} · ${role === "admin" ? "ผู้บริหาร (แอดมิน)" : "ผู้บริหาร"}`, rows,
+    `นับเฉพาะพนักงานที่เชื่อม LINE แล้ว ${linked.size} คน${unl > 0 ? ` (ยังไม่เชื่อม ${unl} คน)` : ""}`,
+    [pair(btnMsg("📍 รายชื่อเช็คอิน", "เช็คอินวันนี้", true)), pair(btnMsg("สรุปลา/OT", "สรุปลา/OT"), btnMsg("รายงานรายคน", "รายงานรายคน"))]))]);
+}
+
+async function onExecMonth(token: string) {
+  const ms = monthStart(), d = ymd(bkkNow());
+  const [{ info, workStart }, { data: ot }, { data: lv }, { data: ck }] = await Promise.all([
+    teamBase(),
+    sb.from("ot_records").select("emp_id, hours, status").gte("ot_date", ms).lte("ot_date", d),
+    sb.from("leave_records").select("emp_id, nick_name, leave_type, days, status").gte("st_date", ms).lte("st_date", d),
+    sb.from("checkins").select("emp_id, at").eq("kind", "in").gte("at", monthStartUtc()).order("at"),
+  ]);
+  const otA: Record<string, number> = {}, otP: Record<string, number> = {};
+  for (const o of ot ?? []) {
+    if (o.status === "Approved") otA[o.emp_id] = (otA[o.emp_id] ?? 0) + Number(o.hours ?? 0);
+    else if (o.status !== "Declined") otP[o.emp_id] = (otP[o.emp_id] ?? 0) + Number(o.hours ?? 0);
+  }
+  const lvD: Record<string, number> = {};
+  let lvPending = 0;
+  for (const l of lv ?? []) {
+    if (l.status === "Declined" || /work from home/i.test(l.leave_type ?? "")) continue;
+    lvD[l.emp_id] = (lvD[l.emp_id] ?? 0) + Number(l.days ?? 0);
+    if (l.status !== "Approved") lvPending++;
+  }
+  const firstDay: Record<string, string> = {};
+  for (const c of ck ?? []) { const k = `${c.emp_id}|${ymd(bkk(new Date(c.at)))}`; if (!firstDay[k]) firstDay[k] = c.at; }
+  const lateN: Record<string, number> = {};
+  for (const [k, at] of Object.entries(firstDay)) if (hhmm(at) > workStart) { const e = k.split("|")[0]; lateN[e] = (lateN[e] ?? 0) + 1; }
+  const sum = (o: Record<string, number>) => Object.values(o).reduce((a, b) => a + b, 0);
+  const top = (o: Record<string, number>, fmt: (v: number) => string, n = 8) =>
+    Object.entries(o).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, n).map(([e, v]) => ({ left: `  ${nameOf(info[e], e)}`, right: fmt(v), color: "#555555" } as Row));
+  const rows: Row[] = [
+    { left: "⏱ OT อนุมัติแล้ว", right: hrs(sum(otA)), bold: true },
+    ...top(otA, hrs),
+    { left: "⏳ OT รออนุมัติ", right: hrs(sum(otP)), bold: true, color: sum(otP) ? "#B7791F" : undefined },
+    ...top(otP, hrs, 5),
+    { left: "🌴 วันลา (ไม่รวม WFH)", right: `${sum(lvD)} วัน${lvPending ? ` · รอ ${lvPending} รายการ` : ""}`, bold: true },
+    ...top(lvD, (v) => `${v} วัน`),
+    { left: `⏰ มาสาย (หลัง ${workStart})`, right: `${sum(lateN)} ครั้ง`, bold: true, color: sum(lateN) ? "#B7791F" : undefined },
+    ...top(lateN, (v) => `${v} ครั้ง`, 5),
+  ];
+  return reply(token, [flex("สรุปลา/OT เดือนนี้", card("📈 สรุปลา / OT / มาสาย", `${thDate(ms)} – ${thDate(d)}`, rows,
+    "OT และวันลาจาก Smartsheet (sync รายชั่วโมง) · มาสายจากการเช็คอินใน LINE",
+    [pair(btnMsg("รายงานรายคน", "รายงานรายคน", true), btnMsg("รออนุมัติ", "รออนุมัติ"))]))]);
+}
+
+async function onExecPending(token: string, role: string) {
+  const [{ info }, { data: lv }, { data: ot }, { data: links }] = await Promise.all([
+    teamBase(),
+    sb.from("leave_records").select("emp_id, nick_name, leave_type, st_date, ed_date, days").eq("status", "Submitted").order("st_date"),
+    sb.from("ot_records").select("emp_id, ot_date, hours, status").in("status", ["Submitted", "Review"]).order("ot_date"),
+    role === "admin" ? sb.from("line_links").select("emp_id, match_result, requested_at").eq("status", "pending") : Promise.resolve({ data: [] as any[] }),
+  ]);
+  const bubbles: unknown[] = [];
+  const lvRows: Row[] = (lv ?? []).slice(0, 15).map((l: any) => ({ left: `${l.nick_name ?? nameOf(info[l.emp_id], l.emp_id)} · ${String(l.leave_type ?? "").replace(/\s*\(.*\)/, "")}`, right: `${thDate(l.st_date)}${l.ed_date && l.ed_date !== l.st_date ? `–${thDate(l.ed_date)}` : ""} (${l.days} วัน)` }));
+  bubbles.push(card("🌴 ลารออนุมัติ", `${(lv ?? []).length} รายการ`, lvRows.length ? lvRows : [{ left: "ไม่มีรายการค้าง", color: "#888888" }], "อนุมัติ/ปฏิเสธในฟอร์มลาของ Smartsheet ตามเดิม"));
+  const otRows: Row[] = (ot ?? []).slice(0, 15).map((o: any) => ({ left: `${nameOf(info[o.emp_id], o.emp_id)}${o.status === "Review" ? " · รอตรวจ" : ""}`, right: `${thDate(o.ot_date)} · ${hrs(Number(o.hours ?? 0))}` }));
+  bubbles.push(card("⏱ OT รออนุมัติ", `${(ot ?? []).length} รายการ`, otRows.length ? otRows : [{ left: "ไม่มีรายการค้าง", color: "#888888" }], "อนุมัติ/ปฏิเสธในฟอร์ม OT ของ Smartsheet ตามเดิม"));
+  if (role === "admin") {
+    const lk = links ?? [];
+    bubbles.push(card("🔗 คำขอเชื่อม LINE", `${lk.length} รายการ`, lk.length ? lk.map((l: any) => ({ left: `${nameOf(info[l.emp_id], l.emp_id)} (${l.emp_id})`, right: l.match_result ?? "" })) : [{ left: "ไม่มีคำขอค้าง", color: "#888888" }],
+      undefined, lk.slice(0, 4).map((l: any) => pair(btnMsg(`อนุมัติ ${nameOf(info[l.emp_id], l.emp_id)}`.slice(0, 40), `อนุมัติ ${l.emp_id}`, true), btnMsg("ปฏิเสธ", `ปฏิเสธ ${l.emp_id}`)))));
+  }
+  return reply(token, [flex("รายการรออนุมัติ", carousel(bubbles))]);
+}
+
+async function onExecPeoplePick(token: string) {
+  const { info, linked } = await teamBase();
+  const list = Object.values(info).sort((a: any, b: any) => String(a.nick_name).localeCompare(String(b.nick_name), "th"));
+  const btns: unknown[] = [];
+  for (let i = 0; i < list.length; i += 3) btns.push(pair(...list.slice(i, i + 3).map((s: any) => btnMsg(`${linked.has(s.emp_id) ? "" : "· "}${s.nick_name ?? s.emp_id}`.slice(0, 20), `รายงาน ${s.emp_id}`))));
+  return reply(token, [flex("รายงานรายคน", card("👤 รายงานรายคน", "เลือกพนักงาน", [{ left: "แตะชื่อเพื่อดูเข้า–ออกงาน 30 วัน, มาสาย, ลา และ OT เดือนนี้", color: "#555555" }], "· = ยังไม่เชื่อม LINE (ไม่มีข้อมูลเช็คอิน)", btns.slice(0, 12)))]);
+}
+
+async function onExecPerson(token: string, empRaw: string) {
+  const emp = empRaw.toUpperCase();
+  const s = await staffInfo(emp);
+  if (!s) return reply(token, [text(`ไม่พบรหัส ${emp}`)]);
+  const ms = monthStart(), d = ymd(bkkNow());
+  const since = new Date(Date.now() - 30 * 86400_000).toISOString();
+  const [{ data: ck }, { data: ot }, { data: lv }, ws] = await Promise.all([
+    sb.from("checkins").select("kind, at, mode").eq("emp_id", emp).gte("at", since).order("at"),
+    sb.from("ot_records").select("ot_date, hours, status").eq("emp_id", emp).gte("ot_date", ms).lte("ot_date", d).order("ot_date"),
+    sb.from("leave_records").select("leave_type, st_date, ed_date, days, status").eq("emp_id", emp).gte("ed_date", ms).order("st_date"),
+    cfg("work_start"),
+  ]);
+  const workStart = ws ?? "09:30";
+  const days: Record<string, { in?: any; out?: any }> = {};
+  for (const c of ck ?? []) { const k = ymd(bkk(new Date(c.at))); const p = (days[k] ??= {}); if (c.kind === "in" && !p.in) p.in = c; if (c.kind === "out") p.out = c; }
+  const keys = Object.keys(days).sort().reverse();
+  let lateN = 0, totMin = 0, nOut = 0;
+  const ckRows: Row[] = [];
+  for (const k of keys) {
+    const p = days[k];
+    const late = p.in && hhmm(p.in.at) > workStart; if (late) lateN++;
+    let dur = "";
+    if (p.in && p.out) { const m = Math.round((Date.parse(p.out.at) - Date.parse(p.in.at)) / 60000); totMin += m; nOut++; dur = ` · ${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`; }
+    if (ckRows.length < 12) ckRows.push({ left: `${thDate(k)}${p.in?.mode === "wfh" ? " 🏠" : ""}`, right: `${p.in ? hhmm(p.in.at) : "–"} → ${p.out ? hhmm(p.out.at) : "–"}${dur}`, color: late ? "#B7791F" : "#333333" });
+  }
+  const otA = (ot ?? []).filter((o: any) => o.status === "Approved").reduce((a: number, o: any) => a + Number(o.hours ?? 0), 0);
+  const otP = (ot ?? []).filter((o: any) => o.status !== "Approved" && o.status !== "Declined").reduce((a: number, o: any) => a + Number(o.hours ?? 0), 0);
+  const lvRows: Row[] = (lv ?? []).filter((l: any) => l.status !== "Declined").map((l: any) => ({ left: `${String(l.leave_type ?? "").replace(/\s*\(.*\)/, "")}${l.status !== "Approved" ? " · รอ" : ""}`, right: `${thDate(l.st_date)}${l.ed_date !== l.st_date ? `–${thDate(l.ed_date)}` : ""} (${l.days})`, color: "#555555" }));
+  const sumRows: Row[] = [
+    { left: "เช็คอิน 30 วันล่าสุด", right: `${keys.length} วัน`, bold: true },
+    { left: `มาสาย (หลัง ${workStart})`, right: `${lateN} ครั้ง`, color: lateN ? "#B7791F" : undefined },
+    { left: "เฉลี่ยต่อวัน", right: nOut ? `${Math.floor(totMin / nOut / 60)} ชม. ${Math.round(totMin / nOut) % 60} นาที` : "-" },
+    { left: "OT เดือนนี้ (อนุมัติ)", right: hrs(otA), bold: true },
+    ...(otP ? [{ left: "OT รออนุมัติ", right: hrs(otP), color: "#B7791F" } as Row] : []),
+    { left: "ลาเดือนนี้", right: lvRows.length ? "" : "ไม่มี", bold: true },
+    ...lvRows,
+  ];
+  const sub = `${s.nick_name ?? ""} · ${s.position ?? s.dept ?? ""}`.trim();
+  return reply(token, [flex(`รายงาน ${s.nick_name ?? emp}`, carousel([
+    card(`👤 ${s.full_name_th ?? s.nick_name ?? emp}`, sub, sumRows, emp),
+    card("📍 เข้า–ออกงาน", "30 วันล่าสุด · สีส้ม = สาย", ckRows.length ? ckRows : [{ left: "ไม่มีข้อมูลเช็คอิน", color: "#888888" }]),
+  ]))]);
+}
+
+async function linkMenuFor(uid: string, emp?: string | null) {
+  const key = uid === ADMIN ? "richmenu_admin" : (await isExecEmp(emp ?? (await ownLink(uid)))) ? "richmenu_exec" : "richmenu_staff";
+  const id = (await cfg(key)) ?? (await cfg("richmenu_staff"));
+  if (!id) return;
+  try { await lineApi(`/v2/bot/user/${uid}/richmenu/${id}`, { method: "POST" }); } catch (e) { console.error("link menu", e); }
+}
+
 // ---------- router ----------
 const STAFF_CMDS: Record<string, (token: string, emp: string) => Promise<unknown>> = {
   "ยอดลา": onMyLeave,
@@ -837,11 +1028,23 @@ async function handle(ev: any) {
   if (t === CHECK_DONE_TEXT.in || t === CHECK_DONE_TEXT.out) return onCheckDoneText(token, uid);
   if (t === "เช็คอิน" || t === "เช็คเอาท์") return onCheckStart(token, uid, t === "เช็คอิน" ? "in" : "out");
   if (t === CONSENT_TEXT) return onConsent(token, uid);
+  const EXEC_CMDS = ["ภาพรวมวันนี้", "สรุปลา/OT", "รออนุมัติ", "รายงานรายคน", "เช็คอินวันนี้", "เมนูของฉัน"];
+  const rp = t.match(/^รายงาน\s+([A-Za-z]{2,3}\d{4,6})$/);
+  if (EXEC_CMDS.includes(t) || rp) {
+    const role = await roleOf(uid);
+    if (role !== "admin" && role !== "exec") return onUnknown(token, uid);
+    if (rp) return onExecPerson(token, rp[1]);
+    if (t === "ภาพรวมวันนี้") return onExecToday(token, role);
+    if (t === "สรุปลา/OT") return onExecMonth(token);
+    if (t === "รออนุมัติ") return onExecPending(token, role);
+    if (t === "รายงานรายคน") return onExecPeoplePick(token);
+    if (t === "เช็คอินวันนี้") return onCheckinsToday(token);
+    if (t === "เมนูของฉัน") { await linkMenuFor(uid); return reply(token, [text("กลับเป็นเมนูของคุณแล้ว ปิดแล้วเปิดแชทใหม่ถ้าเมนูยังไม่เปลี่ยน")]); }
+  }
   if (uid === ADMIN) {
     const v = t.match(/^ดูแทน\s+([A-Za-z0-9]+)$/);
     if (v) return onViewAs(token, uid, v[1]);
     if (t === "เลิกดูแทน") return onViewAs(token, uid, null);
-    if (t === "เช็คอินวันนี้") return onCheckinsToday(token);
     if (t === "แอดมิน") return onAdminMenu(token);
     if (rawText.trim().startsWith("โพสต์ประกาศ")) return onPostAnnouncement(token, rawText.trim().slice("โพสต์ประกาศ".length));
     const del = t.match(/^ลบประกาศ\s*#?(\d+)$/);
@@ -884,7 +1087,8 @@ async function handle(ev: any) {
 
 async function onUnknown(token: string, uid: string) {
   const staff = !!(await activeLink(uid));
-  const opts = staff ? ["บัญชีของฉัน", "ปฏิทิน", "ประกาศ", "ทะเบียนทีม", "ทะเบียนโปรเจ็ค", ...(uid === ADMIN ? ["แอดมิน"] : [])] : ["ผู้สมัครงาน", "ทีมงาน", "คู่ค้า", "ติดต่อเรา"];
+  const role = staff ? await roleOf(uid) : null;
+  const opts = staff ? [...(role === "admin" || role === "exec" ? ["ภาพรวมวันนี้", "สรุปลา/OT", "รออนุมัติ"] : []), "บัญชีของฉัน", "ปฏิทิน", "ประกาศ", "ทะเบียนทีม", "ทะเบียนโปรเจ็ค", ...(role === "admin" ? ["แอดมิน"] : [])] : ["ผู้สมัครงาน", "ทีมงาน", "คู่ค้า", "ติดต่อเรา"];
   return reply(token, [{
     type: "text",
     text: "🤔 ระบบไม่เข้าใจข้อความนี้\nกรุณาพิมพ์ใหม่ หรือเลือกจากเมนูด้านล่าง",

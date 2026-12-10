@@ -98,6 +98,9 @@ const flex = (alt: string, contents: unknown) => ({ type: "flex", altText: alt, 
 const carousel = (bubbles: unknown[]) => ({ type: "carousel", contents: bubbles });
 const btnMsg = (label: string, t: string, primary = false) => ({ type: "button", style: primary ? "primary" : "secondary", color: primary ? PURPLE : LIGHT, height: "sm", action: { type: "message", label, text: t } });
 const btnUri = (label: string, uri: string) => ({ type: "button", style: "primary", color: PURPLE, height: "sm", action: { type: "uri", label, uri } });
+// Looks like a button but does nothing: used when today's check-in/out is already used up.
+const btnDone = (label: string) => ({ type: "box", layout: "vertical", flex: 1, height: "40px", justifyContent: "center", cornerRadius: "md", backgroundColor: "#EEEEEE",
+  contents: [{ type: "text", text: label, size: "sm", color: "#9E9E9E", align: "center", weight: "bold" }] });
 const pair = (...b: unknown[]) => ({ type: "box", layout: "horizontal", spacing: "sm", contents: b });
 const label = (t: string, first = false) => ({ type: "text", text: t, size: "xs", color: "#888888", weight: "bold", ...(first ? {} : { margin: "md" }) });
 
@@ -409,7 +412,10 @@ async function onMyAccount(token: string, emp: string, uid: string, prefix: unkn
     { left: "เช็คอิน", right: `${Object.keys(firstInByDay).length} วัน${wfhDays ? ` (WFH ${wfhDays})` : ""}`, color: "#2E7D32" },
     { left: `มาสาย (หลัง ${workStart})`, right: `${late} วัน`, color: late ? "#B7791F" : "#2E7D32" },
   ], "🔒 ตำแหน่งเห็นเฉพาะผู้ดูแลระบบ", [
-    pair(btnMsg("📍 เช็คอิน", "เช็คอิน", true), btnMsg("🏁 เช็คเอาท์", "เช็คเอาท์")),
+    pair(
+      tin ? btnDone(`✓ เช็คอินแล้ว ${hhmm(tin.at)}`) : btnMsg("📍 เช็คอิน", "เช็คอิน", true),
+      tout ? btnDone(`✓ เช็คเอาท์แล้ว ${hhmm(tout.at)}`) : tin ? btnMsg("🏁 เช็คเอาท์", "เช็คเอาท์", true) : btnDone("🏁 เช็คเอาท์"),
+    ),
     ...(uid === ADMIN ? [pair(btnMsg("เช็คอินวันนี้ (แอดมิน)", "เช็คอินวันนี้"))] : []),
   ]);
   const va = await viewAs(uid);
@@ -575,6 +581,13 @@ function consentCard() {
 async function onCheckStart(token: string, uid: string, kind: "in" | "out") {
   const emp = await ownLink(uid);
   if (!emp) return reply(token, [text("เช็คอินได้เฉพาะทีมงานที่ยืนยันตัวตนแล้ว กด \"ทีมงาน\" เพื่อเริ่มยืนยันตัวตน")]);
+  const { data: today } = await sb.from("checkins").select("kind, at").eq("emp_id", emp).gte("at", bkkDayStartUtc()).order("at");
+  const tIn = (today ?? []).find((c: any) => c.kind === "in"), tOut = [...(today ?? [])].reverse().find((c: any) => c.kind === "out");
+  const blocked = checkBlock(kind, tIn ? hhmm(tIn.at) : null, tOut ? hhmm(tOut.at) : null);
+  if (blocked) {
+    const next = kind === "in" && tIn && !tOut ? [btnMsg("🏁 เช็คเอาท์", "เช็คเอาท์", true)] : kind === "out" && !tIn ? [btnMsg("📍 เช็คอิน", "เช็คอิน", true)] : [];
+    return reply(token, [flex("ใช้สิทธิ์วันนี้แล้ว", card(kind === "in" ? "📍 เช็คอิน" : "🏁 เช็คเอาท์", `วันนี้ ${thDate(ymd(bkkNow()))}`, [{ left: blocked }], undefined, next))]);
+  }
   await sb.from("checkin_pending").upsert({ line_user_id: uid, kind, at: new Date().toISOString() });
   const liffId = await cfg("liff_checkin_id");
   if (liffId) {

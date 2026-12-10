@@ -650,6 +650,51 @@ async function onLocation(token: string, uid: string, ev: any) {
   return reply(token, [flex(kind === "in" ? "เช็คอินแล้ว" : "เช็คเอาท์แล้ว", card(kind === "in" ? "✅ เช็คอินแล้ว" : "✅ เช็คเอาท์แล้ว", thDate(ymd(bkkNow())), rows, "อย่าลืมลงเวลาใน Timesheet ตามปกติ", kind === "in" ? [btnMsg("🏁 เช็คเอาท์ตอนเลิกงาน", "เช็คเอาท์")] : []))]);
 }
 
+// Summary card sent back to the chat after checking in/out on the LIFF page.
+const CHECK_DONE_TEXT = { in: "✅ เช็คอินแล้ว", out: "🏁 เช็คเอาท์แล้ว" } as const;
+async function checkSummary(emp: string) {
+  const [{ data: today }, workStart, liffId, st] = await Promise.all([
+    sb.from("checkins").select("kind, at, mode, title").eq("emp_id", emp).gte("at", bkkDayStartUtc()).order("at"),
+    cfg("work_start"), cfg("liff_checkin_id"), staffInfo(emp),
+  ]);
+  const tin = (today ?? []).find((c: any) => c.kind === "in"), tout = [...(today ?? [])].reverse().find((c: any) => c.kind === "out");
+  if (!tin) return null;
+  const ws = workStart ?? "09:30";
+  const late = hhmm(tin.at) > ws;
+  const rows: Row[] = [
+    { left: "รูปแบบ", right: tin.mode === "wfh" ? "🏠 WFH" : "🏢 เข้าที่ทำงาน" },
+    { left: "เข้างาน", right: `${hhmm(tin.at)}${late ? " · สาย" : ""}`, color: late ? "#B7791F" : "#2E7D32" },
+    { left: "เลิกงาน", right: tout ? hhmm(tout.at) : "ยังไม่เช็คเอาท์", color: tout ? "#2E7D32" : "#888888" },
+  ];
+  let over = 0;
+  if (tout) {
+    const m = Math.round((Date.parse(tout.at) - Date.parse(tin.at)) / 60000);
+    const dur = (x: number) => `${Math.floor(x / 60)} ชม. ${x % 60} นาที`;
+    rows.push({ left: "รวมเวลาวันนี้", right: dur(m), bold: true });
+    // Standard day length incl. lunch, from app_config work_hours (default 9 = 09:30–18:30).
+    const std = Math.round(Number((await cfg("work_hours")) ?? 9) * 60);
+    over = m - std;
+    if (over > 0) rows.push({ left: "เกินเวลาปกติ", right: dur(over), color: "#C0392B", bold: true });
+    else if (over < 0) rows.push({ left: "น้อยกว่าเวลาปกติ", right: dur(-over), color: "#B7791F" });
+  }
+  if (tin.mode === "wfh") {
+    const d = ymd(bkkNow());
+    const { data: wq } = await sb.from("leave_records").select("status").eq("emp_id", emp).like("leave_type", "Work from Home%").neq("status", "Declined").lte("st_date", d).gte("ed_date", d).limit(1);
+    if (!(wq ?? []).length) rows.push({ left: "⚠️ ยังไม่พบคำขอ WFH ของวันนี้ อย่าลืมยื่นในฟอร์มลา", color: "#B7791F" });
+  }
+  const done = !!tout;
+  return flex(done ? "สรุปวันนี้" : "เช็คอินแล้ว", card(done ? "🏁 เช็คเอาท์แล้ว" : "✅ เช็คอินแล้ว", `${st?.nick_name ? `${st.nick_name} · ` : ""}วันนี้ ${thDate(ymd(bkkNow()))}`, rows,
+    over > 0 ? "ทำงานเกินเวลา กรอกคำขอ OT แล้วลง Timesheet ได้เลย" : done ? "อย่าลืมลง Timesheet ของวันนี้" : "อย่าลืมลงเวลาใน Timesheet ตามปกติ",
+    !done && liffId ? [pair(btnUri("🏁 เช็คเอาท์ตอนเลิกงาน", `https://liff.line.me/${liffId}`))]
+      : [...(over > 0 && FORM_OT ? [pair(btnUri("⏱ กรอกคำขอ OT", FORM_OT))] : []), ...(FORM_TIME_FT ? [pair(btnUri("📝 ลงเวลางาน (Timesheet)", FORM_TIME_FT))] : [])]));
+}
+async function onCheckDoneText(token: string, uid: string) {
+  const emp = await ownLink(uid);
+  if (!emp) return reply(token, [text("เช็คอินได้เฉพาะทีมงานที่ยืนยันตัวตนแล้ว")]);
+  const m = await checkSummary(emp);
+  return reply(token, [m ?? text("วันนี้ยังไม่ได้เช็คอิน พิมพ์ \"เช็คอิน\" เพื่อเริ่ม")]);
+}
+
 async function onCheckinsToday(token: string) {
   const { data } = await sb.from("checkins").select("emp_id, kind, at, lat, lng, title, address, mode").gte("at", bkkDayStartUtc()).order("at");
   const ids = [...new Set((data ?? []).map((c: any) => c.emp_id))];
@@ -789,6 +834,7 @@ async function handle(ev: any) {
   if (t === "ทีมงาน") return onTeam(token, uid);
   if (tl === "myid") return reply(token, [text(uid)]);
   if (SOON[t]) return onSoon(token, t);
+  if (t === CHECK_DONE_TEXT.in || t === CHECK_DONE_TEXT.out) return onCheckDoneText(token, uid);
   if (t === "เช็คอิน" || t === "เช็คเอาท์") return onCheckStart(token, uid, t === "เช็คอิน" ? "in" : "out");
   if (t === CONSENT_TEXT) return onConsent(token, uid);
   if (uid === ADMIN) {
@@ -886,6 +932,12 @@ async function liffApi(req: Request, action: string) {
   const emp = await ownLink(uid);
   if (!emp) return jres({ ok: false, reason: "not_linked" });
   if (action === "me") return jres(await liffStatus(uid, emp));
+  if (action === "summary") {
+    // Fallback only: used when the LIFF page could not post into the chat itself (push uses message quota).
+    const m = await checkSummary(emp);
+    if (m) await lineApi("/v2/bot/message/push", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ to: uid, messages: [m] }) });
+    return jres({ ok: true });
+  }
   if (action === "team") {
     const { data } = await sb.from("staff").select("nick_name, full_name_th, dept, position, sites").eq("active", true).order("nick_name");
     return jres({ ok: true, items: data ?? [] });

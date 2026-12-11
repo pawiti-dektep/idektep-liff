@@ -428,7 +428,8 @@ async function onMyAccount(token: string, emp: string, uid: string, prefix: unkn
   ]);
   const va = await viewAs(uid);
   if (va) (info as any).footer = { type: "box", layout: "vertical", contents: [{ type: "text", text: `👁 ดูแทน ${name} · พิมพ์ "เลิกดูแทน" เพื่อกลับ`, size: "xxs", color: "#999999", wrap: true, align: "center" }] };
-  return reply(token, [...prefix, flex("บัญชีของฉัน", carousel([info, req, chk]))]);
+  const exempt = await isCheckinExempt(emp);
+  return reply(token, [...prefix, flex("บัญชีของฉัน", carousel(exempt ? [info, req] : [info, req, chk]))]);
 }
 
 function onToolsMenu(token: string) {
@@ -589,6 +590,7 @@ function consentCard() {
 async function onCheckStart(token: string, uid: string, kind: "in" | "out") {
   const emp = await ownLink(uid);
   if (!emp) return reply(token, [text("เช็คอินได้เฉพาะทีมงานที่ยืนยันตัวตนแล้ว กด \"ทีมงาน\" เพื่อเริ่มยืนยันตัวตน")]);
+  if (await isCheckinExempt(emp)) return reply(token, [text("บัญชีนี้ไม่ต้องเช็คอิน–เช็คเอาท์ครับ")]);
   const { data: today } = await sb.from("checkins").select("kind, at").eq("emp_id", emp).gte("at", bkkDayStartUtc()).order("at");
   const tIn = (today ?? []).find((c: any) => c.kind === "in"), tOut = [...(today ?? [])].reverse().find((c: any) => c.kind === "out");
   const blocked = checkBlock(kind, tIn ? hhmm(tIn.at) : null, tOut ? hhmm(tOut.at) : null);
@@ -811,6 +813,12 @@ async function onAdminDecide(token: string, uid: string, approve: boolean, empRa
 
 // ---------- executive (read-only reports) ----------
 // Roles: admin = ADMIN (everything); exec = emp ids in app_config exec_emp_ids (reports only, no actions).
+// Accounts that never check in (e.g. the director). app_config checkin_exempt_emp_ids, comma-separated.
+async function isCheckinExempt(emp: string | null) {
+  if (!emp) return false;
+  const list = String((await cfg("checkin_exempt_emp_ids")) ?? "").split(/[,\s]+/).map((x) => x.trim().toUpperCase()).filter(Boolean);
+  return list.includes(emp.toUpperCase());
+}
 async function isExecEmp(emp: string | null) {
   if (!emp) return false;
   const list = String((await cfg("exec_emp_ids")) ?? "").split(/[,\s]+/).map((x) => x.trim().toUpperCase()).filter(Boolean);
@@ -834,13 +842,14 @@ async function teamBase() {
     cfg("work_start"),
   ]);
   const info: Record<string, any> = Object.fromEntries((st ?? []).map((s: any) => [s.emp_id, s]));
-  const linked = new Set((links ?? []).map((l: any) => l.emp_id).filter((e: string) => info[e]));
-  return { info, linked, workStart: ws ?? "09:30" };
+  const exempt = new Set(String((await cfg("checkin_exempt_emp_ids")) ?? "").split(/[,\s]+/).map((x) => x.trim().toUpperCase()).filter(Boolean));
+  const linked = new Set((links ?? []).map((l: any) => l.emp_id).filter((e: string) => info[e] && !exempt.has(e)));
+  return { info, linked, exempt, workStart: ws ?? "09:30" };
 }
 
 async function onExecToday(token: string, role: string) {
   const d = ymd(bkkNow());
-  const [{ info, linked, workStart }, { data: ck }, { data: lv }] = await Promise.all([
+  const [{ info, linked, exempt, workStart }, { data: ck }, { data: lv }] = await Promise.all([
     teamBase(),
     sb.from("checkins").select("emp_id, kind, at, mode").gte("at", bkkDayStartUtc()).order("at"),
     sb.from("leave_records").select("emp_id, nick_name, leave_type, status").neq("status", "Declined").lte("st_date", d).gte("ed_date", d),
@@ -865,10 +874,10 @@ async function onExecToday(token: string, role: string) {
   if (late.length) rows.push({ left: `มาสาย: ${late.map((e) => `${nameOf(info[e], e)} ${hhmm(first[e].at)}`).join(", ")}`, color: "#B7791F" });
   if (leaveRows.length) rows.push({ left: `ลา: ${leaveRows.map((l: any) => `${l.nick_name ?? l.emp_id} (${String(l.leave_type ?? "").replace(/\s*\(.*\)/, "")}${l.status !== "Approved" ? " · รออนุมัติ" : ""})`).join(", ")}`, color: "#555555" });
   rows.push({ left: `ยังไม่เช็คอิน (${missing.length}): ${names(missing)}`, color: missing.length ? "#C0392B" : "#888888" });
-  const unl = Object.keys(info).length - linked.size;
+  const unl = Object.keys(info).filter((e) => !linked.has(e) && !exempt.has(e)).length;
   return reply(token, [flex("ภาพรวมวันนี้", card("📊 ภาพรวมวันนี้", `${thDate(d)} · ${role === "admin" ? "ผู้บริหาร (แอดมิน)" : "ผู้บริหาร"}`, rows,
     `นับเฉพาะพนักงานที่เชื่อม LINE แล้ว ${linked.size} คน${unl > 0 ? ` (ยังไม่เชื่อม ${unl} คน)` : ""}`,
-    [pair(btnMsg("📍 รายชื่อเช็คอิน", "เช็คอินวันนี้", true)), pair(btnMsg("สรุปลา/OT", "สรุปลา/OT"), btnMsg("รายงานรายคน", "รายงานรายคน"))]))]);
+    [pair(btnMsg("🌴 ลาวันนี้", "ลาวันนี้", true), btnMsg("⏰ ยังไม่เช็คอิน", "ยังไม่เช็คอิน", true)), pair(btnMsg("📍 รายชื่อเช็คอิน", "เช็คอินวันนี้"), btnMsg("รายงานอื่นๆ", "รายงาน"))]))]);
 }
 
 async function onExecMonth(token: string) {
@@ -910,7 +919,7 @@ async function onExecMonth(token: string) {
   ];
   return reply(token, [flex("สรุปลา/OT เดือนนี้", card("📈 สรุปลา / OT / มาสาย", `${thDate(ms)} – ${thDate(d)}`, rows,
     "OT และวันลาจาก Smartsheet (sync รายชั่วโมง) · มาสายจากการเช็คอินใน LINE",
-    [pair(btnMsg("รายงานรายคน", "รายงานรายคน", true), btnMsg("รออนุมัติ", "รออนุมัติ"))]))]);
+    [pair(btnMsg("สรุปการลา", "สรุปการลา", true), btnMsg("OT รายคน", "OT รายคน", true)), pair(btnMsg("รายงานรายคน", "รายงานรายคน"), btnMsg("รออนุมัติ", "รออนุมัติ"))]))]);
 }
 
 async function onExecPending(token: string, role: string, prefix: unknown[] = []) {
@@ -1034,6 +1043,150 @@ async function onExecPerson(token: string, empRaw: string) {
   ]))]);
 }
 
+// ---------- executive: leave / no-check-in / OT detail reports ----------
+const LEAVE_CATS: { key: string; label: string; re: RegExp; counts: boolean }[] = [
+  { key: "annual", label: "พักร้อน", re: /annual|พักร้อน/i, counts: true },
+  { key: "personal", label: "ลากิจ", re: /personal|กิจ/i, counts: true },
+  { key: "sick", label: "ลาป่วย", re: /sick|ป่วย/i, counts: true },
+  { key: "unpaid", label: "ไม่รับค่าจ้าง", re: /without pay|ไม่รับค่าจ้าง/i, counts: true },
+  { key: "switch", label: "สลับวันหยุด", re: /switch|สลับ/i, counts: false },
+  { key: "wfh", label: "WFH", re: /work from home|ทำงานที่บ้าน/i, counts: false },
+];
+const leaveCat = (t: string) => LEAVE_CATS.find((c) => c.re.test(t ?? "")) ?? { key: "other", label: "อื่นๆ", re: /./, counts: true };
+const shortLeave = (t: string) => String(t ?? "").replace(/\s*\(.*\)/, "");
+const TH_MONTH_FULL = ["มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน", "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"];
+const ymLabel = (ym: string) => `${TH_MONTH_FULL[Number(ym.slice(5, 7)) - 1]} ${Number(ym.slice(0, 4)) + 543}`;
+const prevYm = (ym: string) => { const [y, m] = ym.split("-").map(Number); return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`; };
+const ymEnd = (ym: string) => { const [y, m] = ym.split("-").map(Number); return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10); };
+
+async function onExecLeaveToday(token: string) {
+  const d = ymd(bkkNow());
+  const [{ info }, { data: lv }] = await Promise.all([
+    teamBase(),
+    sb.from("leave_records").select("emp_id, nick_name, dept, leave_type, st_date, ed_date, days, status").neq("status", "Declined").lte("st_date", d).gte("ed_date", d).order("leave_type"),
+  ]);
+  const rows: Row[] = [];
+  const groups: Record<string, any[]> = {};
+  for (const l of lv ?? []) (groups[leaveCat(l.leave_type).label] ??= []).push(l);
+  for (const [cat, list] of Object.entries(groups)) {
+    rows.push({ left: cat, right: `${list.length} คน`, bold: true });
+    for (const l of list) rows.push({
+      left: `  ${l.nick_name ?? nameOf(info[l.emp_id], l.emp_id)}${info[l.emp_id]?.dept ? ` · ${info[l.emp_id].dept}` : ""}`,
+      right: `${l.st_date === l.ed_date ? "วันนี้" : `${thDate(l.st_date)}–${thDate(l.ed_date)}`}${l.status !== "Approved" ? " · รอ" : ""}`, color: l.status !== "Approved" ? "#B7791F" : "#555555",
+    });
+  }
+  const n = new Set((lv ?? []).filter((l: any) => leaveCat(l.leave_type).key !== "wfh").map((l: any) => l.emp_id)).size;
+  return reply(token, [flex("ลาวันนี้", card("🌴 ลาวันนี้", `${thDate(d)} · ${n} คน (ไม่รวม WFH)`, rows.length ? rows : [{ left: "วันนี้ไม่มีใครลา", color: "#888888" }],
+    "รวมใบลาที่รออนุมัติ (สีส้ม) · ไม่รวมที่ถูกปฏิเสธ", [pair(btnMsg("ยังไม่เช็คอิน", "ยังไม่เช็คอิน", true), btnMsg("สรุปการลาเดือนนี้", "สรุปการลา"))]))]);
+}
+
+async function onExecNoCheckin(token: string) {
+  const d = ymd(bkkNow());
+  const [{ info, linked, exempt }, { data: ck }, { data: lv }] = await Promise.all([
+    teamBase(),
+    sb.from("checkins").select("emp_id").eq("kind", "in").gte("at", bkkDayStartUtc()),
+    sb.from("leave_records").select("emp_id, leave_type").neq("status", "Declined").lte("st_date", d).gte("ed_date", d),
+  ]);
+  const inSet = new Set((ck ?? []).map((c: any) => c.emp_id));
+  const offSet = new Set((lv ?? []).filter((l: any) => leaveCat(l.leave_type).key !== "wfh").map((l: any) => l.emp_id));
+  const missing = [...linked].filter((e) => !inSet.has(e) && !offSet.has(e));
+  const notLinked = Object.keys(info).filter((e) => !linked.has(e) && !exempt.has(e));
+  const byDept = (ids: string[]) => {
+    const g: Record<string, string[]> = {};
+    for (const e of ids) (g[info[e]?.dept || "อื่นๆ"] ??= []).push(nameOf(info[e], e));
+    return Object.entries(g).map(([dept, ns]) => ({ left: `  ${dept}`, right: ns.join(", "), color: "#555555" } as Row));
+  };
+  const rows: Row[] = [
+    { left: "ยังไม่เช็คอิน", right: `${missing.length} คน`, bold: true, color: missing.length ? "#C0392B" : "#2E7D32" },
+    ...byDept(missing),
+    { left: "ไม่นับ (ลาวันนี้)", right: `${[...linked].filter((e) => offSet.has(e) && !inSet.has(e)).length} คน`, color: "#888888" },
+    { left: "ยังไม่เชื่อม LINE (เช็คอินไม่ได้)", right: `${notLinked.length} คน`, bold: true, color: "#888888" },
+    ...byDept(notLinked),
+  ];
+  return reply(token, [flex("ยังไม่เช็คอิน", card("⏰ ยังไม่เช็คอินวันนี้", `${thDate(d)} · ณ ${hhmm(new Date().toISOString())} น.`, rows,
+    "ไม่รวมคนที่ลาวันนี้ และบัญชีที่ไม่ต้องเช็คอิน", [pair(btnMsg("📍 รายชื่อเช็คอิน", "เช็คอินวันนี้", true), btnMsg("ลาวันนี้", "ลาวันนี้"))]))]);
+}
+
+async function onExecLeaveSummary(token: string, period: "month" | "year") {
+  const today = ymd(bkkNow());
+  const from = period === "month" ? monthStart() : `${today.slice(0, 4)}-01-01`;
+  const [{ info }, { data: lv }] = await Promise.all([
+    teamBase(),
+    sb.from("leave_records").select("emp_id, nick_name, leave_type, days, status").neq("status", "Declined").gte("st_date", from).lte("st_date", `${today.slice(0, 4)}-12-31`),
+  ]);
+  const tot: Record<string, number> = {}, people: Record<string, Set<string>> = {};
+  const per: Record<string, Record<string, number>> = {};
+  let pending = 0;
+  for (const l of lv ?? []) {
+    const c = leaveCat(l.leave_type);
+    if (c.key === "wfh") continue;
+    const dys = Number(l.days ?? 0);
+    tot[c.key] = (tot[c.key] ?? 0) + dys;
+    (people[c.key] ??= new Set()).add(l.emp_id);
+    const p = (per[l.emp_id] ??= {});
+    p[c.key] = (p[c.key] ?? 0) + dys;
+    if (l.status !== "Approved") pending++;
+  }
+  const allLeavers = new Set(Object.entries(per).filter(([, p]) => LEAVE_CATS.some((c) => c.counts && p[c.key])).map(([e]) => e));
+  const sumCounted = (p: Record<string, number>) => LEAVE_CATS.filter((c) => c.counts).reduce((a, c) => a + (p[c.key] ?? 0), 0) + (p.other ?? 0);
+  const summary: Row[] = [
+    { left: "คนที่ลา", right: `${allLeavers.size} คน`, bold: true },
+    { left: "ลาทั้งหมด", right: `${num(sumCounted(tot))} วัน`, bold: true },
+    ...LEAVE_CATS.filter((c) => c.key !== "wfh").map((c) => ({ left: `  ${c.label}${c.counts ? "" : " (ไม่นับเป็นวันลา)"}`, right: `${num(tot[c.key] ?? 0)} วัน · ${people[c.key]?.size ?? 0} คน`, color: "#555555" } as Row)),
+    ...(pending ? [{ left: `รวมรายการรออนุมัติ ${pending} รายการ`, color: "#B7791F" } as Row] : []),
+  ];
+  const ranked = Object.entries(per).filter(([e]) => allLeavers.has(e)).sort((a, b) => sumCounted(b[1]) - sumCounted(a[1]));
+  const personRows: Row[] = ranked.slice(0, 20).map(([e, p]) => ({
+    left: `${nameOf(info[e], e)}  ${[["annual", "พร"], ["personal", "กิจ"], ["sick", "ป่วย"], ["unpaid", "ไม่รับ"]].filter(([k]) => p[k]).map(([k, s]) => `${s} ${num(p[k])}`).join(" · ")}`,
+    right: `${num(sumCounted(p))} วัน`,
+  }));
+  const label = period === "month" ? ymLabel(today.slice(0, 7)) : `ปี ${Number(today.slice(0, 4)) + 543}`;
+  return reply(token, [flex(`สรุปการลา ${label}`, carousel([
+    card(`🌴 สรุปการลา · ${label}`, `${thDate(from)} – ${thDate(today)}`, summary, "นับจากวันเริ่มลา · ไม่รวมใบที่ถูกปฏิเสธ",
+      [pair(btnMsg(period === "month" ? "ดูทั้งปี" : "ดูเดือนนี้", period === "month" ? "สรุปการลา ปี" : "สรุปการลา", true), btnMsg("OT รายคน", "OT รายคน"))]),
+    card("👤 รายคน (มากไปน้อย)", label, personRows.length ? personRows : [{ left: "ไม่มีการลา", color: "#888888" }], "พร = พักร้อน · กิจ = ลากิจ · ป่วย = ลาป่วย · ไม่รับ = ไม่รับค่าจ้าง"),
+  ]))]);
+}
+
+async function onExecOTByPerson(token: string, ymArg?: string) {
+  const cur = ymd(bkkNow()).slice(0, 7);
+  const ym = ymArg && /^\d{4}-\d{2}$/.test(ymArg) ? ymArg : cur;
+  const [{ info }, { data: ot }] = await Promise.all([
+    teamBase(),
+    sb.from("ot_records").select("emp_id, hours, status").gte("ot_date", `${ym}-01`).lte("ot_date", ymEnd(ym)),
+  ]);
+  const a: Record<string, number> = {}, p: Record<string, number> = {}, n: Record<string, number> = {};
+  for (const o of ot ?? []) {
+    if (o.status === "Declined") continue;
+    const h = Number(o.hours ?? 0);
+    if (o.status === "Approved") a[o.emp_id] = (a[o.emp_id] ?? 0) + h; else p[o.emp_id] = (p[o.emp_id] ?? 0) + h;
+    n[o.emp_id] = (n[o.emp_id] ?? 0) + 1;
+  }
+  const ids = [...new Set([...Object.keys(a), ...Object.keys(p)])].sort((x, y) => ((a[y] ?? 0) + (p[y] ?? 0)) - ((a[x] ?? 0) + (p[x] ?? 0)));
+  const sum = (o: Record<string, number>) => Object.values(o).reduce((s, v) => s + v, 0);
+  const rows: Row[] = [
+    { left: "รวมทั้งทีม (อนุมัติแล้ว)", right: hrs(sum(a)), bold: true },
+    ...(sum(p) ? [{ left: "รออนุมัติ", right: hrs(sum(p)), color: "#B7791F" } as Row] : []),
+    { left: `${ids.length} คนที่มี OT`, bold: true },
+    ...ids.slice(0, 25).map((e) => ({ left: `${nameOf(info[e], e)} · ${n[e]} ครั้ง`, right: `${hrs(a[e] ?? 0)}${p[e] ? ` (+รอ ${hrs(p[e])})` : ""}`, color: p[e] && !a[e] ? "#B7791F" : "#111111" } as Row)),
+  ];
+  const prev = prevYm(ym);
+  const btns = [pair(btnMsg(`◀ ${ymLabel(prev)}`, `OT รายคน ${prev}`), ...(ym < cur ? [btnMsg("เดือนนี้", "OT รายคน")] : []))];
+  return reply(token, [flex(`OT รายคน ${ymLabel(ym)}`, card(`⏱ OT รายคน · ${ymLabel(ym)}`, "เรียงจากมากไปน้อย", rows, "นับตามวันที่ทำ OT · ไม่รวมที่ถูกปฏิเสธ", btns))]);
+}
+
+function onExecReportsHub(token: string) {
+  return reply(token, [flex("รายงานผู้บริหาร", card("📈 รายงาน", "เลือกรายงาน", [{ left: "วันนี้", bold: true }], undefined, [
+    pair(btnMsg("🌴 ลาวันนี้", "ลาวันนี้", true), btnMsg("⏰ ยังไม่เช็คอิน", "ยังไม่เช็คอิน", true)),
+    { type: "text", text: "การลา", size: "xs", color: "#888888", weight: "bold", margin: "md" },
+    pair(btnMsg("สรุปการลาเดือนนี้", "สรุปการลา"), btnMsg("สรุปการลาทั้งปี", "สรุปการลา ปี")),
+    { type: "text", text: "OT", size: "xs", color: "#888888", weight: "bold", margin: "md" },
+    pair(btnMsg("OT รายคนเดือนนี้", "OT รายคน"), btnMsg("OT เดือนก่อน", `OT รายคน ${prevYm(ymd(bkkNow()).slice(0, 7))}`)),
+    { type: "text", text: "อื่นๆ", size: "xs", color: "#888888", weight: "bold", margin: "md" },
+    pair(btnMsg("ภาพรวมลา/OT/สาย", "ภาพรวมเดือนนี้"), btnMsg("รายงานรายคน", "รายงานรายคน")),
+  ]))]);
+}
+
 async function linkMenuFor(uid: string, emp?: string | null) {
   const key = uid === ADMIN ? "richmenu_admin" : (await isExecEmp(emp ?? (await ownLink(uid)))) ? "richmenu_exec" : "richmenu_staff";
   const id = (await cfg(key)) ?? (await cfg("richmenu_staff"));
@@ -1077,14 +1230,22 @@ async function handle(ev: any) {
   if (t === CHECK_DONE_TEXT.in || t === CHECK_DONE_TEXT.out) return onCheckDoneText(token, uid);
   if (t === "เช็คอิน" || t === "เช็คเอาท์") return onCheckStart(token, uid, t === "เช็คอิน" ? "in" : "out");
   if (t === CONSENT_TEXT) return onConsent(token, uid);
-  const EXEC_CMDS = ["ภาพรวมวันนี้", "สรุปลา/OT", "รออนุมัติ", "รายงานรายคน", "เช็คอินวันนี้", "เมนูของฉัน"];
+  const EXEC_CMDS = ["ภาพรวมวันนี้", "สรุปลา/OT", "ภาพรวมเดือนนี้", "รออนุมัติ", "รายงานรายคน", "เช็คอินวันนี้", "เมนูของฉัน", "ลาวันนี้", "ยังไม่เช็คอิน", "สรุปการลา", "สรุปการลา ปี", "OT รายคน", "รายงาน"];
   const rp = t.match(/^รายงาน\s+([A-Za-z]{2,3}\d{4,6})$/);
-  if (EXEC_CMDS.includes(t) || rp) {
+  const otm = t.match(/^OT รายคน\s+(\d{4}-\d{2})$/i);
+  if (EXEC_CMDS.includes(t) || rp || otm) {
     const role = await roleOf(uid);
     if (role !== "admin" && role !== "exec") return onUnknown(token, uid);
     if (rp) return onExecPerson(token, rp[1]);
+    if (otm) return onExecOTByPerson(token, otm[1]);
     if (t === "ภาพรวมวันนี้") return onExecToday(token, role);
-    if (t === "สรุปลา/OT") return onExecMonth(token);
+    if (t === "สรุปลา/OT" || t === "รายงาน") return onExecReportsHub(token);
+    if (t === "ภาพรวมเดือนนี้") return onExecMonth(token);
+    if (t === "ลาวันนี้") return onExecLeaveToday(token);
+    if (t === "ยังไม่เช็คอิน") return onExecNoCheckin(token);
+    if (t === "สรุปการลา") return onExecLeaveSummary(token, "month");
+    if (t === "สรุปการลา ปี") return onExecLeaveSummary(token, "year");
+    if (t === "OT รายคน") return onExecOTByPerson(token);
     if (t === "รออนุมัติ") return onExecPending(token, role);
     if (t === "รายงานรายคน") return onExecPeoplePick(token);
     if (t === "เช็คอินวันนี้") return onCheckinsToday(token);
@@ -1186,7 +1347,10 @@ async function liffApi(req: Request, action: string) {
   if (!uid) return jres({ ok: false, error: "ยืนยันตัวตนกับ LINE ไม่สำเร็จ กรุณาปิดแล้วเปิดใหม่" }, 401);
   const emp = await ownLink(uid);
   if (!emp) return jres({ ok: false, reason: "not_linked" });
-  if (action === "me") return jres(await liffStatus(uid, emp));
+  if (action === "me") {
+    if (await isCheckinExempt(emp)) return jres({ ok: false, error: "บัญชีนี้ไม่ต้องเช็คอิน–เช็คเอาท์" });
+    return jres(await liffStatus(uid, emp));
+  }
   if (action === "summary") {
     // Fallback only: used when the LIFF page could not post into the chat itself (push uses message quota).
     const m = await checkSummary(emp);
@@ -1220,6 +1384,7 @@ async function liffApi(req: Request, action: string) {
     return jres({ ok: true });
   }
   if (action === "check") {
+    if (await isCheckinExempt(emp)) return jres({ ok: false, error: "บัญชีนี้ไม่ต้องเช็คอิน–เช็คเอาท์" });
     const { data: c } = await sb.from("checkin_consent").select("at").eq("line_user_id", uid).maybeSingle();
     if (!c) return jres({ ok: false, error: "กรุณากดรับทราบการเก็บตำแหน่งก่อน" });
     const kind = b.kind === "out" ? "out" : "in";

@@ -58,6 +58,12 @@ const TH_MONTH = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค
 function thDate(s: string) { const [, m, d] = s.split("-").map(Number); return `${d} ${TH_MONTH[m - 1]}`; }
 function thRange(a: string, b?: string | null) { return !b || a === b ? thDate(a) : `${thDate(a)} – ${thDate(b)}`; }
 function shortType(t: string) { const m = t.match(/\((.+)\)/); return m ? m[1] : t; }
+// Nicknames repeat across sites (e.g. two "นิว"), so names shown in LINE carry the site.
+function nickSite(nick?: string | null, sites?: string | null, fallback = "-") {
+  const n = nick || fallback;
+  const st = String(sites ?? "").split(/[,\s]+/).filter(Boolean).join("/");
+  return st ? `${n} (${st})` : n;
+}
 function num(n: number) { return Number.isInteger(n) ? String(n) : n.toFixed(1).replace(/\.0$/, ""); }
 function bkkDayStartUtc() { const t = bkkNow(); return new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), t.getUTCDate()) - 7 * 3600_000).toISOString(); }
 
@@ -262,7 +268,7 @@ async function onWhoIsOff(token: string) {
     if (!list.length && i > 0) return;
     rows.push({ left: `${i === 0 ? "วันนี้" : i === 1 ? "พรุ่งนี้" : WD[d.getUTCDay()]} ${thDate(s)}`, bold: true });
     if (!list.length) rows.push({ left: "ไม่มีคนลา", color: "#888888" });
-    for (const r of list) rows.push({ left: [r.nick_name ?? "-", r.dept, site[r.emp_id]].filter(Boolean).join(" · "), right: leaveKind(r.leave_type) + (r.status === "Submitted" ? " (รอ)" : ""), color: "#555555" });
+    for (const r of list) rows.push({ left: [nickSite(r.nick_name, site[r.emp_id]), r.dept].filter(Boolean).join(" · "), right: leaveKind(r.leave_type) + (r.status === "Submitted" ? " (รอ)" : ""), color: "#555555" });
   });
   if (rows.length <= 2) rows.push({ left: "วันอื่นในสัปดาห์นี้ไม่มีคนลา", color: "#888888" });
   return reply(token, [flex("ตารางลาทีม", card("ตารางลาทีม", `${thDate(first)} – ${thDate(last)} · ไม่แสดงประเภทและเหตุผลการลา`, rows, await lastSync()))]);
@@ -509,8 +515,8 @@ async function onProjectCat(token: string, uid: string, cat: string) {
   const [{ list }, sync] = await Promise.all([loadProjects(uid), lastSync()]);
   const rows = list.filter((p) => p.category === c).sort(projSort);
   const ids = [...new Set(rows.map((p) => p.owner).filter(Boolean))];
-  const { data: st } = ids.length ? await sb.from("staff").select("emp_id, nick_name").in("emp_id", ids) : { data: [] as any[] };
-  const nick: Record<string, string> = Object.fromEntries((st ?? []).map((x: any) => [x.emp_id, x.nick_name]));
+  const { data: st } = ids.length ? await sb.from("staff").select("emp_id, nick_name, sites").in("emp_id", ids) : { data: [] as any[] };
+  const nick: Record<string, string> = Object.fromEntries((st ?? []).map((x: any) => [x.emp_id, nickSite(x.nick_name, x.sites, x.emp_id)]));
   const out: Row[] = [];
   for (const p of rows.slice(0, 20)) {
     out.push(projRow(p));
@@ -719,7 +725,7 @@ async function onCheckinsToday(token: string) {
   const rows: Row[] = [];
   for (const [emp, p] of Object.entries(per)) {
     const s = info[emp];
-    rows.push({ left: `${p.in?.mode === "wfh" ? "🏠 " : ""}${s?.nick_name ?? emp} · ${p.in?.mode === "wfh" ? "WFH" : (s?.sites ?? "")}`, right: `${p.in ? hhmm(p.in.at) : "–"} → ${p.out ? hhmm(p.out.at) : "–"}`, bold: true });
+    rows.push({ left: `${p.in?.mode === "wfh" ? "🏠 " : ""}${nickSite(s?.nick_name, s?.sites, emp)}${p.in?.mode === "wfh" ? " · WFH" : ""}`, right: `${p.in ? hhmm(p.in.at) : "–"} → ${p.out ? hhmm(p.out.at) : "–"}`, bold: true });
     const loc = p.in ?? p.out;
     if (loc) rows.push({ left: `📍 ${(loc.title || loc.address || "ดูแผนที่").slice(0, 60)} ›`, uri: `https://www.google.com/maps?q=${loc.lat},${loc.lng}` });
   }
@@ -776,7 +782,7 @@ async function onVerify(token: string, uid: string, empRaw: string, last4: strin
   }
   const { data: taken } = await sb.from("line_links").select("line_user_id").eq("emp_id", emp).eq("status", "active").neq("line_user_id", uid).limit(1).maybeSingle();
   const s = await staffInfo(emp);
-  const who = `${s?.full_name_th ?? ""} (${s?.nick_name ?? "-"}) ${emp}`;
+  const who = `${s?.full_name_th ?? ""} (${nickSite(s?.nick_name, s?.sites)}) ${emp}`;
   const now = new Date().toISOString();
 
   if (!r.is_hod && !taken) {
@@ -833,7 +839,7 @@ async function roleOf(uid: string): Promise<"admin" | "exec" | "staff" | null> {
 const monthStart = () => `${ymd(bkkNow()).slice(0, 7)}-01`;
 const monthStartUtc = () => new Date(`${monthStart()}T00:00:00+07:00`).toISOString();
 const hrs = (h: number) => `${Math.round(h * 10) / 10} ชม.`;
-const nameOf = (s: any, emp: string) => s?.nick_name || emp;
+const nameOf = (s: any, emp: string) => nickSite(s?.nick_name, s?.sites, emp);
 
 async function teamBase() {
   const [{ data: st }, { data: links }, ws] = await Promise.all([
@@ -872,7 +878,7 @@ async function onExecToday(token: string, role: string) {
     { left: "🌴 ลาวันนี้", right: `${onLeave.size}` },
   ];
   if (late.length) rows.push({ left: `มาสาย: ${late.map((e) => `${nameOf(info[e], e)} ${hhmm(first[e].at)}`).join(", ")}`, color: "#B7791F" });
-  if (leaveRows.length) rows.push({ left: `ลา: ${leaveRows.map((l: any) => `${l.nick_name ?? l.emp_id} (${String(l.leave_type ?? "").replace(/\s*\(.*\)/, "")}${l.status !== "Approved" ? " · รออนุมัติ" : ""})`).join(", ")}`, color: "#555555" });
+  if (leaveRows.length) rows.push({ left: `ลา: ${leaveRows.map((l: any) => `${info[l.emp_id] ? nameOf(info[l.emp_id], l.emp_id) : (l.nick_name ?? l.emp_id)} (${String(l.leave_type ?? "").replace(/\s*\(.*\)/, "")}${l.status !== "Approved" ? " · รออนุมัติ" : ""})`).join(", ")}`, color: "#555555" });
   rows.push({ left: `ยังไม่เช็คอิน (${missing.length}): ${names(missing)}`, color: missing.length ? "#C0392B" : "#888888" });
   const unl = Object.keys(info).filter((e) => !linked.has(e) && !exempt.has(e)).length;
   return reply(token, [flex("ภาพรวมวันนี้", card("📊 ภาพรวมวันนี้", `${thDate(d)} · ${role === "admin" ? "ผู้บริหาร (แอดมิน)" : "ผู้บริหาร"}`, rows,
@@ -960,7 +966,7 @@ async function onExecPending(token: string, role: string, prefix: unknown[] = []
   const N = 8;
   const bubbles: unknown[] = [
     listBubble("🌴 ลารออนุมัติ", (lv ?? []).length, (lv ?? []).slice(0, N).map((l: any) => item("leave", l.row_id,
-      `${l.nick_name ?? nameOf(info[l.emp_id], l.emp_id)} · ${String(l.leave_type ?? "").replace(/\s*\(.*\)/, "")}`,
+      `${info[l.emp_id] ? nameOf(info[l.emp_id], l.emp_id) : (l.nick_name ?? l.emp_id)} · ${String(l.leave_type ?? "").replace(/\s*\(.*\)/, "")}`,
       `${thDate(l.st_date)}${l.ed_date && l.ed_date !== l.st_date ? `–${thDate(l.ed_date)}` : ""} (${l.days} วัน)`)), foot),
     listBubble("⏱ OT รออนุมัติ", (ot ?? []).length, (ot ?? []).slice(0, N).map((o: any) => item("ot", o.row_id,
       `${nameOf(info[o.emp_id], o.emp_id)}${o.status === "Review" ? " · รอตรวจ" : ""}`, `${thDate(o.ot_date)} · ${hrs(Number(o.hours ?? 0))}`)), foot),
@@ -995,7 +1001,7 @@ async function onExecPeoplePick(token: string) {
   const { info, linked } = await teamBase();
   const list = Object.values(info).sort((a: any, b: any) => String(a.nick_name).localeCompare(String(b.nick_name), "th"));
   const btns: unknown[] = [];
-  for (let i = 0; i < list.length; i += 3) btns.push(pair(...list.slice(i, i + 3).map((s: any) => btnMsg(`${linked.has(s.emp_id) ? "" : "· "}${s.nick_name ?? s.emp_id}`.slice(0, 20), `รายงาน ${s.emp_id}`))));
+  for (let i = 0; i < list.length; i += 3) btns.push(pair(...list.slice(i, i + 3).map((s: any) => btnMsg(`${linked.has(s.emp_id) ? "" : "· "}${nickSite(s.nick_name, s.sites, s.emp_id)}`.slice(0, 40), `รายงาน ${s.emp_id}`))));
   return reply(token, [flex("รายงานรายคน", card("👤 รายงานรายคน", "เลือกพนักงาน", [{ left: "แตะชื่อเพื่อดูเข้า–ออกงาน 30 วัน, มาสาย, ลา และ OT เดือนนี้", color: "#555555" }], "· = ยังไม่เชื่อม LINE (ไม่มีข้อมูลเช็คอิน)", btns.slice(0, 12)))]);
 }
 
@@ -1036,8 +1042,8 @@ async function onExecPerson(token: string, empRaw: string) {
     { left: "ลาเดือนนี้", right: lvRows.length ? "" : "ไม่มี", bold: true },
     ...lvRows,
   ];
-  const sub = `${s.nick_name ?? ""} · ${s.position ?? s.dept ?? ""}`.trim();
-  return reply(token, [flex(`รายงาน ${s.nick_name ?? emp}`, carousel([
+  const sub = `${nickSite(s.nick_name, s.sites, "")} · ${s.position ?? s.dept ?? ""}`.trim();
+  return reply(token, [flex(`รายงาน ${nickSite(s.nick_name, s.sites, emp)}`, carousel([
     card(`👤 ${s.full_name_th ?? s.nick_name ?? emp}`, sub, sumRows, emp),
     card("📍 เข้า–ออกงาน", "30 วันล่าสุด · สีส้ม = สาย", ckRows.length ? ckRows : [{ left: "ไม่มีข้อมูลเช็คอิน", color: "#888888" }]),
   ]))]);
@@ -1071,7 +1077,7 @@ async function onExecLeaveToday(token: string) {
   for (const [cat, list] of Object.entries(groups)) {
     rows.push({ left: cat, right: `${list.length} คน`, bold: true });
     for (const l of list) rows.push({
-      left: `  ${l.nick_name ?? nameOf(info[l.emp_id], l.emp_id)}${info[l.emp_id]?.dept ? ` · ${info[l.emp_id].dept}` : ""}`,
+      left: `  ${info[l.emp_id] ? nameOf(info[l.emp_id], l.emp_id) : (l.nick_name ?? l.emp_id)}${info[l.emp_id]?.dept ? ` · ${info[l.emp_id].dept}` : ""}`,
       right: `${l.st_date === l.ed_date ? "วันนี้" : `${thDate(l.st_date)}–${thDate(l.ed_date)}`}${l.status !== "Approved" ? " · รอ" : ""}`, color: l.status !== "Approved" ? "#B7791F" : "#555555",
     });
   }
@@ -1364,8 +1370,8 @@ async function liffApi(req: Request, action: string) {
   if (action === "proj") {
     const { list, all } = await loadProjects(uid);
     const ids = [...new Set(list.flatMap((p) => [p.owner, ...String(p.members ?? "").split(",")]).map((x) => String(x ?? "").trim()).filter(Boolean))];
-    const { data: st } = ids.length ? await sb.from("staff").select("emp_id, nick_name").in("emp_id", ids) : { data: [] as any[] };
-    const nick: Record<string, string> = Object.fromEntries((st ?? []).map((x: any) => [x.emp_id, x.nick_name]));
+    const { data: st } = ids.length ? await sb.from("staff").select("emp_id, nick_name, sites").in("emp_id", ids) : { data: [] as any[] };
+    const nick: Record<string, string> = Object.fromEntries((st ?? []).map((x: any) => [x.emp_id, nickSite(x.nick_name, x.sites, x.emp_id)]));
     const items = list.sort(projSort).map((p) => {
       const mem = String(p.members ?? "").split(",").map((x) => x.trim()).filter(Boolean);
       return { name: p.name, category: p.category, status: p.status, due: p.due_date, sites: p.sites, descr: p.descr, hidden: !p.visible,

@@ -913,24 +913,73 @@ async function onExecMonth(token: string) {
     [pair(btnMsg("รายงานรายคน", "รายงานรายคน", true), btnMsg("รออนุมัติ", "รออนุมัติ"))]))]);
 }
 
-async function onExecPending(token: string, role: string) {
-  const [{ info }, { data: lv }, { data: ot }, { data: links }] = await Promise.all([
+async function onExecPending(token: string, role: string, prefix: unknown[] = []) {
+  const isAdmin = role === "admin";
+  const [{ info }, { data: lv }, { data: ot }, { data: links }, { data: q }] = await Promise.all([
     teamBase(),
-    sb.from("leave_records").select("emp_id, nick_name, leave_type, st_date, ed_date, days").eq("status", "Submitted").order("st_date"),
-    sb.from("ot_records").select("emp_id, ot_date, hours, status").in("status", ["Submitted", "Review"]).order("ot_date"),
-    role === "admin" ? sb.from("line_links").select("emp_id, match_result, requested_at").eq("status", "pending") : Promise.resolve({ data: [] as any[] }),
+    sb.from("leave_records").select("row_id, emp_id, nick_name, leave_type, st_date, ed_date, days").eq("status", "Submitted").order("st_date"),
+    sb.from("ot_records").select("row_id, emp_id, ot_date, hours, status").in("status", ["Submitted", "Review"]).order("ot_date"),
+    isAdmin ? sb.from("line_links").select("emp_id, match_result, requested_at").eq("status", "pending") : Promise.resolve({ data: [] as any[] }),
+    sb.from("approval_queue").select("kind, row_id, decision").eq("status", "pending"),
   ]);
-  const bubbles: unknown[] = [];
-  const lvRows: Row[] = (lv ?? []).slice(0, 15).map((l: any) => ({ left: `${l.nick_name ?? nameOf(info[l.emp_id], l.emp_id)} · ${String(l.leave_type ?? "").replace(/\s*\(.*\)/, "")}`, right: `${thDate(l.st_date)}${l.ed_date && l.ed_date !== l.st_date ? `–${thDate(l.ed_date)}` : ""} (${l.days} วัน)` }));
-  bubbles.push(card("🌴 ลารออนุมัติ", `${(lv ?? []).length} รายการ`, lvRows.length ? lvRows : [{ left: "ไม่มีรายการค้าง", color: "#888888" }], "อนุมัติ/ปฏิเสธในฟอร์มลาของ Smartsheet ตามเดิม"));
-  const otRows: Row[] = (ot ?? []).slice(0, 15).map((o: any) => ({ left: `${nameOf(info[o.emp_id], o.emp_id)}${o.status === "Review" ? " · รอตรวจ" : ""}`, right: `${thDate(o.ot_date)} · ${hrs(Number(o.hours ?? 0))}` }));
-  bubbles.push(card("⏱ OT รออนุมัติ", `${(ot ?? []).length} รายการ`, otRows.length ? otRows : [{ left: "ไม่มีรายการค้าง", color: "#888888" }], "อนุมัติ/ปฏิเสธในฟอร์ม OT ของ Smartsheet ตามเดิม"));
-  if (role === "admin") {
+  const queued: Record<string, string> = Object.fromEntries((q ?? []).map((x: any) => [`${x.kind}:${x.row_id}`, x.decision]));
+  const sm = (t: string, cmd: string, primary: boolean) => ({ ...btnMsg(t, cmd, primary), height: "sm", flex: 1 });
+  // One block per request: who / when, then either the queued decision or approve/reject buttons (admin only).
+  const item = (kind: "leave" | "ot", rowId: number, title: string, when: string) => {
+    const qd = queued[`${kind}:${rowId}`];
+    const tag = kind === "leave" ? "ลา" : "OT";
+    return { type: "box", layout: "vertical", spacing: "xs", paddingBottom: "8px", contents: [
+      { type: "box", layout: "horizontal", contents: [
+        { type: "text", text: title, size: "sm", weight: "bold", flex: 3, wrap: true },
+        { type: "text", text: when, size: "xs", color: "#666666", flex: 2, align: "end", wrap: true },
+      ] },
+      ...(qd
+        ? [{ type: "text", text: `${qd === "Approved" ? "✓ อนุมัติแล้ว" : "✕ ปฏิเสธแล้ว"} · รอส่งเข้า Smartsheet`, size: "xs", color: qd === "Approved" ? "#2E7D32" : "#C0392B" }]
+        : isAdmin ? [pair(sm("อนุมัติ", `อนุมัติ${tag} ${rowId}`, true), sm("ปฏิเสธ", `ปฏิเสธ${tag} ${rowId}`, false))] : []),
+    ] };
+  };
+  const listBubble = (title: string, count: number, items: unknown[], foot: string) => ({
+    type: "bubble",
+    header: { type: "box", layout: "vertical", backgroundColor: PURPLE, paddingAll: "16px", contents: [
+      { type: "text", text: title, color: "#FFFFFF", weight: "bold", size: "lg" },
+      { type: "text", text: `${count} รายการ${count > items.length ? ` · แสดง ${items.length} รายการแรก` : ""}`, color: GOLD, size: "xs" },
+    ] },
+    body: { type: "box", layout: "vertical", spacing: "sm", contents: items.length ? items : [{ type: "text", text: "ไม่มีรายการค้าง", size: "sm", color: "#888888" }] },
+    footer: { type: "box", layout: "vertical", contents: [{ type: "text", text: foot, size: "xxs", color: "#999999", wrap: true, align: "center" }] },
+  });
+  const foot = isAdmin ? "กดแล้วจะอัปเดตใน Smartsheet รอบ sync ถัดไป (ภายใน ~1 ชม. ช่วง 07–21 น.)" : "ดูได้อย่างเดียว · ผู้อนุมัติจัดการในระบบ";
+  const N = 8;
+  const bubbles: unknown[] = [
+    listBubble("🌴 ลารออนุมัติ", (lv ?? []).length, (lv ?? []).slice(0, N).map((l: any) => item("leave", l.row_id,
+      `${l.nick_name ?? nameOf(info[l.emp_id], l.emp_id)} · ${String(l.leave_type ?? "").replace(/\s*\(.*\)/, "")}`,
+      `${thDate(l.st_date)}${l.ed_date && l.ed_date !== l.st_date ? `–${thDate(l.ed_date)}` : ""} (${l.days} วัน)`)), foot),
+    listBubble("⏱ OT รออนุมัติ", (ot ?? []).length, (ot ?? []).slice(0, N).map((o: any) => item("ot", o.row_id,
+      `${nameOf(info[o.emp_id], o.emp_id)}${o.status === "Review" ? " · รอตรวจ" : ""}`, `${thDate(o.ot_date)} · ${hrs(Number(o.hours ?? 0))}`)), foot),
+  ];
+  if ((ot ?? []).length > N) {
+    const more = (ot ?? []).slice(N, N * 2);
+    bubbles.push(listBubble("⏱ OT รออนุมัติ (ต่อ)", (ot ?? []).length - N, more.map((o: any) => item("ot", o.row_id,
+      `${nameOf(info[o.emp_id], o.emp_id)}${o.status === "Review" ? " · รอตรวจ" : ""}`, `${thDate(o.ot_date)} · ${hrs(Number(o.hours ?? 0))}`)), foot));
+  }
+  if (isAdmin) {
     const lk = links ?? [];
     bubbles.push(card("🔗 คำขอเชื่อม LINE", `${lk.length} รายการ`, lk.length ? lk.map((l: any) => ({ left: `${nameOf(info[l.emp_id], l.emp_id)} (${l.emp_id})`, right: l.match_result ?? "" })) : [{ left: "ไม่มีคำขอค้าง", color: "#888888" }],
       undefined, lk.slice(0, 4).map((l: any) => pair(btnMsg(`อนุมัติ ${nameOf(info[l.emp_id], l.emp_id)}`.slice(0, 40), `อนุมัติ ${l.emp_id}`, true), btnMsg("ปฏิเสธ", `ปฏิเสธ ${l.emp_id}`)))));
   }
-  return reply(token, [flex("รายการรออนุมัติ", carousel(bubbles))]);
+  return reply(token, [...prefix, flex("รายการรออนุมัติ", carousel(bubbles))]);
+}
+
+// Admin decision on a leave/OT request: queued, then written to Smartsheet by the hourly sync task.
+async function onQueueDecision(token: string, uid: string, approve: boolean, kind: "leave" | "ot", rowId: number) {
+  const tbl = kind === "leave" ? "leave_records" : "ot_records";
+  const { data: r } = await sb.from(tbl).select("row_id, emp_id, status").eq("row_id", rowId).maybeSingle();
+  if (!r) return reply(token, [text("ไม่พบรายการนี้ อาจถูกลบหรือ sync ใหม่แล้ว")]);
+  if (r.status === "Approved" || r.status === "Declined") return reply(token, [text(`รายการนี้ถูก${r.status === "Approved" ? "อนุมัติ" : "ปฏิเสธ"}ใน Smartsheet ไปแล้ว`)]);
+  const decision = approve ? "Approved" : "Declined";
+  await sb.from("approval_queue").delete().eq("kind", kind).eq("row_id", rowId).eq("status", "pending");
+  const { error } = await sb.from("approval_queue").insert({ kind, row_id: rowId, emp_id: r.emp_id, decision, decided_by: uid });
+  if (error) return reply(token, [text(`บันทึกไม่สำเร็จ: ${error.message}`)]);
+  return onExecPending(token, "admin", [text(`${approve ? "✓ อนุมัติ" : "✕ ปฏิเสธ"}${kind === "leave" ? "ลา" : " OT"} แล้ว · จะอัปเดตใน Smartsheet รอบ sync ถัดไป`)]);
 }
 
 async function onExecPeoplePick(token: string) {
@@ -1080,6 +1129,8 @@ async function handle(ev: any) {
   let m = t.match(/^(?:ยืนยัน\s*)?([A-Za-z]{2,3}\d{4,6})\s*[,/\-]?\s*(\d{4})$/);
   if (m) return onVerify(token, uid, m[1], m[2]);
   if (t.startsWith("ยืนยัน")) return reply(token, [text("❌ ยืนยันตัวตนไม่สำเร็จ\nรูปแบบไม่ถูกต้อง\n\nพิมพ์: ยืนยัน <รหัสพนักงาน> <เบอร์ 4 ตัวท้าย>\nตัวอย่าง: ยืนยัน EN670001 1234")]);
+  const qd = t.match(/^(อนุมัติ|ปฏิเสธ)(ลา|OT)\s*(\d+)$/i);
+  if (qd && uid === ADMIN) return onQueueDecision(token, uid, qd[1] === "อนุมัติ", qd[2] === "ลา" ? "leave" : "ot", Number(qd[3]));
   m = t.match(/^(อนุมัติ|ปฏิเสธ)\s+([A-Za-z0-9]+)$/);
   if (m && uid === ADMIN) return onAdminDecide(token, uid, m[1] === "อนุมัติ", m[2]);
   return onUnknown(token, uid);

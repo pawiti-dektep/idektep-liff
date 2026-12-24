@@ -44,7 +44,7 @@ dl{margin:0}dt{color:var(--mut);font-size:15px;margin-top:16px}dd{margin:2px 0 0
 </style><script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 </head><body>
 <header><div class="in"><h1 id="ttl"></h1><p id="lead"></p><div class="bar" id="bar" role="img"></div></div></header>
-<div class="in" id="try" style="padding-top:20px" hidden><p class="note" style="margin:0"><b>โหมดลอง</b> ทีมงานเห็นแบบนี้ทุกหน้า คำตอบในโหมดนี้จะไม่ถูกส่งหรือบันทึก</p><div class="go" style="margin-top:10px"><button type="button" id="tryend">กลับไปรายชื่อ</button><button type="button" id="tryfill">เติมคำตอบตัวอย่าง</button></div></div>
+<div class="in" id="try" style="padding-top:20px" hidden><p class="note" style="margin:0"><b>โหมดลอง</b> กดถัดไปข้ามได้เลย ไม่ต้องกรอก และไม่มีการบันทึก ส่วนทีมงานต้องกรอกครบทุกข้อ</p><div class="go" style="margin-top:10px"><button type="button" id="tryend">กลับไปรายชื่อ</button><button type="button" id="tryfill">เติมคำตอบตัวอย่าง</button></div></div>
 <main class="in" id="m"></main>
 <script>{
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
@@ -181,7 +181,7 @@ const missing=st=>{const no=v=>!(typeof v=='string'?v.trim():Array.isArray(v)?v.
  for(const q of st.q){if(q.w&&no(S.a[q.k+'_who']))return q.k+'_who';if(no(S.a[q.k]))return q.t?q.k+'-0':q.k}return null};
 const flag=id=>{const e=$('err'),f=$(id);e.textContent='ข้อนี้ยังว่างอยู่ ต้องกรอกทุกข้อ';f.closest('.q,.goal').append(e);f.focus()};
 $('m').addEventListener('submit',async e=>{e.preventDefault();if(busy)return;
- const last=S.step==STEPS.length-1,at=last?STEPS.findIndex(missing):missing(STEPS[S.step])?S.step:-1;
+ const last=S.step==STEPS.length-1,at=TRY?-1:last?STEPS.findIndex(missing):missing(STEPS[S.step])?S.step:-1;
  if(at>=0){if(at!=S.step){S.step=at;go()}flag(missing(STEPS[at]));return}
  if(!last){S.step++;go();return}
  busy=true;$('next').disabled=true;$('next').textContent='กำลังส่ง…';

@@ -35,6 +35,10 @@
   .rw{display:flex;gap:12px;align-items:flex-start;background:#FAF7FC;border-radius:14px;padding:10px 12px}
   .rw .k{flex:0 0 auto;min-width:92px;font-weight:600;color:var(--pd);font-size:14px;line-height:1.5}
   .rw .v{font-size:14.5px;line-height:1.5}
+  article a{color:var(--p);font-weight:500;text-decoration:underline;overflow-wrap:anywhere}
+  article a.btn{display:block;background:var(--p);color:#fff;font-weight:600;text-align:center;text-decoration:none;border-radius:14px;padding:12px 14px;margin:0 0 12px;line-height:1.5}
+  article a.btn small{display:block;font-size:12px;font-weight:400;opacity:.85}
+  article img{display:block;width:100%;height:auto;border-radius:14px;border:1px solid var(--line);margin:0 0 12px}
   .meta{font-size:12px;color:#9a8aa5;text-align:center;margin-top:6px}
   .spin,.empty{text-align:center;padding:60px 16px;color:#888;line-height:1.7}
   .hide{display:none!important}
@@ -70,6 +74,33 @@ const thDate = (iso) => { const d = new Date(iso); return `${d.getDate()} ${TH_M
 const isNew = (iso) => Date.now() - Date.parse(iso) < 3 * 86400000;
 function show(id){ ["loading","list","detail","blocked"].forEach(x => $(x).classList.toggle("hide", x !== id)); }
 
+// Links: any https URL in the body is tappable. A line that is only a URL becomes a button;
+// a line that is only an image URL (.png .jpg .jpeg .webp .gif) becomes a picture.
+const URL_RE = /https:\/\/[^\s<>"'\u0E00-\u0E7F]+/g;
+const linkAttrs = (u) => `href="${esc(u)}" data-link rel="noopener noreferrer"`;
+function rich(t){
+  let out = "", last = 0;
+  for (const m of String(t).matchAll(URL_RE)) {
+    const u = m[0].replace(/[).,;:!?\]]+$/, "");
+    out += esc(t.slice(last, m.index)) + `<a ${linkAttrs(u)}>${esc(u)}</a>`;
+    last = m.index + u.length;
+  }
+  return out + esc(t.slice(last));
+}
+function soloUrl(l){
+  if (!/^https:\/\/[^\s<>"'\u0E00-\u0E7F]+$/.test(l)) return "";
+  let u; try { u = new URL(l); } catch { return ""; }
+  if (/\.(png|jpe?g|webp|gif)$/i.test(u.pathname)) return `<img src="${esc(l)}" alt="รูปประกอบประกาศ">`;
+  return `<a class="btn" ${linkAttrs(l)}>เปิดลิงก์ ↗<small>${esc(u.host)}</small></a>`;
+}
+// LINE's built-in browser blocks Google sign-in, so outside sites open in the phone's own browser.
+document.addEventListener("click", (e) => {
+  const a = e.target.closest("a[data-link]");
+  if (!a || new URL(a.href).host === "liff.line.me") return;
+  e.preventDefault();
+  try { liff.openWindow({ url: a.href, external: true }); } catch { window.open(a.href, "_blank", "noopener"); }
+});
+
 // Turn plain announcement text into readable blocks:
 // blank line = new paragraph; "- " lines = list; "- A – B" lines = two-column rows;
 // a short line followed by a list = section heading.
@@ -85,17 +116,19 @@ function renderBody(text){
       html += `<h3>${esc(lines[0])}</h3>`; i = 1;
     }
     let buf = [];
-    const flushText = () => { if (buf.length) { html += `<p>${buf.map(esc).join("<br>")}</p>`; buf = []; } };
+    const flushText = () => { if (buf.length) { html += `<p>${buf.map(rich).join("<br>")}</p>`; buf = []; } };
     while (i < lines.length) {
-      if (isItem(lines[i])) {
+      const solo = soloUrl(lines[i]);
+      if (solo) { flushText(); html += solo; i++; }
+      else if (isItem(lines[i])) {
         flushText();
         const its = [];
         while (i < lines.length && isItem(lines[i])) { its.push(lines[i].replace(/^[-•]\s+/, "")); i++; }
         const pairs = its.map(t => t.split(/\s+[–—]\s+/));
         if (pairs.every(p => p.length === 2)) {
-          html += `<div class="rows">${pairs.map(([k, v]) => `<div class="rw"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div></div>`).join("")}</div>`;
+          html += `<div class="rows">${pairs.map(([k, v]) => `<div class="rw"><div class="k">${rich(k)}</div><div class="v">${rich(v)}</div></div>`).join("")}</div>`;
         } else {
-          html += `<ul>${its.map(t => `<li>${esc(t)}</li>`).join("")}</ul>`;
+          html += `<ul>${its.map(t => `<li>${rich(t)}</li>`).join("")}</ul>`;
         }
       } else { buf.push(lines[i]); i++; }
     }
@@ -104,7 +137,7 @@ function renderBody(text){
   return html;
 }
 
-function preview(text){ return String(text).replace(/^[-•]\s+/gm, "").replace(/\n+/g, " ").slice(0, 160); }
+function preview(text){ return String(text).replace(URL_RE, "").replace(/^[-•]\s+/gm, "").replace(/\n+/g, " ").slice(0, 160); }
 
 function renderList(){
   $("back").classList.add("hide");

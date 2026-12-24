@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Year-End Reflection &amp; Goal Setting</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#15101f);--ink:light-dark(#16121f,#f3f0fa);--mut:light-dark(#5d5670,#b3abc7);--line:light-dark(#cfc8de,#4a4062);--soft:light-dark(#f1edf9,#241c36);--act:light-dark(#4f3a8c,#b9a5f2);--on:light-dark(#fff,#1b1230);--bad:light-dark(#b3261e,#ff9d94)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "IBM Plex Sans Thai",system-ui,sans-serif;overflow-x:clip}
+.in{max-width:680px;margin:auto;padding-inline:20px}
+header{background:#4f3a8c;color:#fff;padding-block:26px 24px}
+h1{font-size:clamp(28px,7vw,38px);line-height:1.2;margin:0 0 8px;font-weight:700;text-wrap:balance}
+header p:empty{display:none}header p{margin:0;color:#e6def8}
+.bar{display:flex;gap:6px;margin-top:20px}.bar i{flex:1;height:6px;border-radius:3px;background:#7a67b3}.bar i.on{background:#e3cf9b}
+main{padding-block:26px 60px}
+h2{font-size:24px;line-height:1.3;margin:0 0 4px}.sub{color:var(--mut);margin:0 0 22px}
+.q{margin:0 0 26px;border:0;padding:0}.q>label:not(.h),.q>legend{display:block;font-weight:600;font-size:17px;line-height:1.45;padding:0}
+.h{display:block;color:var(--mut);font-size:15px;margin:2px 0 8px}
+button,input,textarea,select{font:inherit;color:inherit}
+textarea,input[type=text],select{width:100%;background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:11px 13px;min-height:46px}
+textarea{min-height:104px;resize:vertical;display:block}
+:focus-visible{outline:3px solid #c9b37e;outline-offset:2px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.ten{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.chips button,.ten button{background:var(--bg);border:1.5px solid var(--line);border-radius:10px;min-height:44px;padding:6px 14px;cursor:pointer}.ten button{padding:6px 0}
+[aria-checked=true]{background:var(--act)!important;border-color:var(--act)!important;color:var(--on);font-weight:600}
+.goal{background:var(--soft);border-radius:14px;padding:16px;margin-bottom:14px}.goal h3{margin:0;font-size:18px}
+.goal label{display:block;margin:12px 0 4px;font-weight:500}.top{display:flex;justify-content:space-between;align-items:center;min-height:44px}
+.link{background:none;border:0;color:var(--act);text-decoration:underline;min-height:44px;cursor:pointer;padding:0 4px}
+.add{width:100%;border:1.5px dashed var(--act);background:none;color:var(--act);border-radius:12px;min-height:48px;font-weight:600;cursor:pointer}
+.go{display:flex;gap:10px;margin-top:28px}.go button{flex:1;min-height:52px;border-radius:12px;border:1.5px solid var(--act);background:none;color:var(--act);font-weight:600;cursor:pointer}.go .p{flex:2;background:var(--act);color:var(--on)}
+.err{color:var(--bad);font-weight:500;margin:8px 0 0}.save{color:var(--mut);font-size:14px;text-align:center;margin:12px 0 0}
+.note{background:var(--soft);border-radius:12px;padding:12px 16px;margin:0 0 24px;font-size:15px}
+dl{margin:0}dt{color:var(--mut);font-size:15px;margin-top:16px}dd{margin:2px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.who{display:flex;width:100%;justify-content:space-between;align-items:center;gap:12px;text-align:left;background:none;border:0;border-bottom:1.5px solid var(--line);min-height:60px;padding:8px 0}button.who{cursor:pointer}.who small{color:var(--mut);display:block;font-size:14px}.who span:last-child{flex:none;color:var(--act);font-weight:600}.who.no span:last-child{color:var(--mut);font-weight:400}
+.duo{display:grid;grid-template-columns:1fr 1fr;margin:-26px calc(50% - 50vw) 28px;color:#1e1730}.duo section{padding:18px max(14px,calc((100vw - 760px)/2)) 24px}.duo .y69{padding-right:14px;background:#b4a9d6}.duo .y70{padding-left:14px;background:#e6c25e}
+.duo h2{font-size:clamp(17px,5vw,28px);text-align:center;line-height:1.3}.duo h2 small{display:block;font-size:14px;font-weight:500}.fig{position:relative;aspect-ratio:1;width:min(100%,340px);margin:16px auto 32px}.pet{background:url(mascots.webp) 0 0/800% 400%}.fig .pet{background-size:400% 200%;position:absolute;left:-3%;top:-4%;width:106%;aspect-ratio:1;filter:drop-shadow(0 7px 5px rgba(30,23,48,.32));transform-origin:50% 96%;animation:hop 2.6s ease-in-out infinite}.y70 .pet{animation-delay:-1.3s!important}@keyframes hop{0%,60%,100%{transform:none}70%{transform:scale(1.04,.95)}80%{transform:translateY(-6%) scale(.98,1.03)}90%{transform:scale(1.03,.97)}}@media(prefers-reduced-motion:reduce){.fig .pet{animation:none}}.chips .pet,.chips [data-av=who] i{position:static!important;display:inline-block;width:44px!important;aspect-ratio:1;margin:-6px 4px -6px -8px;vertical-align:middle;flex:none}.chips [data-av=who] i{background:url(avatars.webp) 0 0/1000% 800%}.fig i{position:absolute;aspect-ratio:1;background:url(avatars.webp) 0 0/1000% 800%}
+.cheer{font-size:clamp(17px,4.6vw,22px);font-weight:700;line-height:1.4;text-align:center;margin:0 auto;max-width:17em;text-wrap:balance}.badges{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:14px}.badge{display:inline-flex;align-items:center;gap:6px;background:#fff;color:#1e1730;border-radius:99px;padding:3px 12px 3px 5px;font-size:14px;font-weight:600;line-height:1.5;white-space:nowrap}.badge i{width:24px;aspect-ratio:1;flex:none;background:url(avatars.webp) 0 0/1000% 800%}
+.won{text-align:center;margin-top:16px}.bit{font-size:15px;line-height:1.5;text-align:center;margin:6px auto 0;max-width:24em;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.snap{display:block;width:100%;min-height:54px;margin:0 0 30px;border:0;border-radius:12px;background:var(--act);color:var(--on);font:inherit;font-weight:700;font-size:17px;cursor:pointer}.snap:disabled{opacity:.6}
+.shot{border:0;border-radius:18px;padding:14px;width:min(92vw,440px);max-height:94dvh;background:var(--bg);color:var(--ink);box-sizing:border-box}.shot::backdrop{background:rgba(18,10,36,.72)}.shot img{display:block;margin:auto;max-width:100%;max-height:calc(94dvh - 170px);border-radius:12px;-webkit-touch-callout:default}.shot p{text-align:center;margin:12px 0 0}.shot .go{margin-top:12px}
+.dress{font-size:20px;margin-bottom:14px}.sw{display:flex;gap:10px;margin-top:8px}.sw button{width:44px;height:44px;border-radius:50%;border:3px solid var(--bg);outline:1.5px solid var(--line);cursor:pointer;padding:0}.sw [aria-checked=true]{outline:4px solid var(--act)!important}
+.sec{border-top:1.5px solid var(--line);padding-block:20px}.sec h2{font-size:20px}
+.talk{background:#c9b37e;color:#1e1730;border-radius:14px;padding:18px 20px;margin-bottom:24px}.talk h2{font-size:20px}.talk dt{color:#4b3d1c}
+</style><script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+</head><body>
+<header><div class="in"><h1 id="ttl"></h1><p id="lead"></p><div class="bar" id="bar" role="img"></div></div></header>
+<main class="in" id="m"></main>
+<script>{
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
+const API='https://nboweompvewjvsxxpsbc.supabase.co/functions/v1/reflect';
+let token=null,KEY='',ME=null,PEOPLE=null,busy=false,avT=0;
+// k = key, r = required, t = type (default: textarea)
+const STEPS=[
+{h:'Reflection 2569',s:'นึกถึงงานจริงที่ทำมา ไม่มีคำตอบถูกหรือผิด',q:[
+ {k:'score',t:'ten',l:'ถ้าให้คะแนนปีนี้ของตัวเอง ให้เท่าไหร่',h:'1 = หนักมาก, 10 = ดีมาก'},
+ {k:'score_why',l:'ทำไมถึงให้คะแนนนี้'},
+ {k:'proud',l:'งานหรือเรื่องไหนที่ภูมิใจที่สุดในปีนี้',h:'เล่าว่าตัวเองทำอะไร และผลออกมาเป็นอย่างไร'},
+ {k:'redo',l:'ถ้าย้อนกลับไปได้ จะทำเรื่องไหนต่างไปจากเดิม'}]},
+{h:'ปัญหาที่เจอ',s:'บอกตรงๆ ได้เลย เพื่อหาทางแก้ด้วยกัน',q:[
+ {k:'ptype',t:'chips',l:'ปัญหาที่เจอบ่อยเป็นเรื่องอะไร',h:'เลือกได้หลายข้อ',o:['งานเยอะเกินไป','งานเร่งหรือเปลี่ยนกะทันหัน','การสื่อสาร','หน้าที่ไม่ชัด','อุปกรณ์หรือระบบ','ยังขาดทักษะ','ตารางและการเดินทาง','การทำงานกับคนอื่น','อื่นๆ']},
+ {k:'problem',l:'เล่าปัญหาที่กระทบงานมากที่สุด 1 เรื่อง',h:'เกิดอะไรขึ้น เกิดบ่อยแค่ไหน กระทบอะไรบ้าง'},
+ {k:'tried',l:'ลองแก้อย่างไรแล้วบ้าง ได้ผลแค่ไหน'},
+ {k:'need',l:'อยากได้ความช่วยเหลือเรื่องอะไร จากใคร'}]},
+{h:'รู้จักตัวเอง',s:'สิ่งที่ทำได้ดี และสิ่งที่อยากเก่งขึ้น',q:[
+ {k:'strength',l:'งานแบบไหนที่ทำแล้วไปได้ดี หรือคนอื่นมักมาขอให้ช่วย'},
+ {k:'drain',l:'งานแบบไหนที่ทำแล้วหมดแรง'},
+ {k:'skill',l:'ปีหน้าอยากเก่งขึ้นเรื่องอะไร และอยากเรียนรู้ด้วยวิธีไหน'}]},
+{h:'เป้าหมายปี 2570',s:'ตั้ง 1–3 ข้อ เลือกเรื่องที่ตัวเองลงมือทำได้จริง',goals:1},
+{h:'พูดถึงใครสักคน',s:'แต่ละข้อเลือกพูดถึงใครก็ได้ 1 คน เช่น เพื่อนร่วมทีม หัวหน้า หรือคนทีมอื่น เพื่อนร่วมทีมจะไม่เห็นคำตอบ',q:[
+ {k:'keep',w:1,l:'ใครที่ทำบางอย่างได้ดี จนอยากให้ทำต่อ',m:'เขาทำอะไร และช่วยเราอย่างไร'},
+ {k:'change',w:1,l:'ใครที่อยากให้ปรับ หรือเริ่มทำบางอย่าง',m:'อยากให้ทำอะไรต่างไปจากเดิม เพราะอะไร'},
+ {k:'talk',w:1,l:'ใครที่อยากคุยด้วยตัวต่อตัวมากที่สุด',m:'อยากคุยเรื่องอะไร'}]}];
+const G=[['what','อยากทำอะไรให้สำเร็จ','เช่น สอน Digital Cobot L2 ได้ด้วยตัวเอง'],['measure','จะรู้ได้อย่างไรว่าสำเร็จแล้ว','เช่น สอนครบ 1 รุ่นโดยไม่ต้องมีคนประกบ'],['first','ก้าวแรกที่จะทำในเดือนมกราคม','เช่น ขอเข้าสังเกตการสอน 2 ครั้ง']];
+const Q=['ไตรมาส 1 (ม.ค.–มี.ค.)','ไตรมาส 2 (เม.ย.–มิ.ย.)','ไตรมาส 3 (ก.ค.–ก.ย.)','ไตรมาส 4 (ต.ค.–ธ.ค.)'];
+let S={a:{goals:[{}]},step:0,done:0};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const when=t=>new Date(t).toLocaleString('th-TH',{timeZone:'Asia/Bangkok',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+const field=q=>{const v=S.a[q.k],hint=q.h?`<span class="h" id="h-${q.k}">${q.h}</span>`:'<span class="h"></span>',d=q.h?` aria-describedby="h-${q.k}"`:'';
+ if(q.t){const o=q.t=='ten'?[1,2,3,4,5,6,7,8,9,10]:q.o;return `<fieldset class="q"><legend>${q.l}</legend>${hint}<div class="${q.t}">${o.map((x,i)=>`<button type="button" id="${q.k}-${i}" role="${q.t=='ten'?'radio':'checkbox'}" data-k="${q.k}" data-i="${i}" aria-checked="${q.t=='ten'?v===x:!!v?.includes(x)}">${x}</button>`).join('')}</div></fieldset>`}
+ if(q.w)return `<fieldset class="q"><legend>${q.l}</legend><label class="h" for="${q.k}_who">ชื่อหรือทีม</label><input type="text" id="${q.k}_who" data-k="${q.k}_who" value="${esc(S.a[q.k+'_who'])}" autocomplete="off"><label class="h" for="${q.k}" style="margin-top:10px">${q.m}</label><textarea id="${q.k}" data-k="${q.k}">${esc(v)}</textarea></fieldset>`;
+ return `<div class="q"><label for="${q.k}">${q.l}</label>${hint}<textarea id="${q.k}" data-k="${q.k}"${d}>${esc(v)}</textarea></div>`};
+const goals=()=>S.a.goals.map((g,i)=>`<div class="goal"><div class="top"><h3>เป้าหมายที่ ${i+1}</h3>${i?`<button type="button" class="link" data-del="${i}">ลบข้อนี้</button>`:''}</div>${G.map(([k,l,p])=>`<label for="g${i}${k}">${l}</label><input type="text" id="g${i}${k}" data-g="${i}" data-f="${k}" value="${esc(g[k])}" placeholder="${p}">`).join('')}<label for="g${i}when">ภายในเมื่อไหร่</label><select id="g${i}when" data-g="${i}" data-f="when"><option value="">เลือกช่วงเวลา</option>${Q.map(x=>`<option${g.when==x?' selected':''}>${x}</option>`).join('')}</select></div>`).join('')+(S.a.goals.length<3?'<button type="button" class="add" id="add">เพิ่มเป้าหมาย</button>':'');
+const has=v=>Array.isArray(v)?v.length:v;
+const row=(l,v)=>has(v)?`<dt>${l}</dt><dd>${esc(Array.isArray(v)?v.join(', '):v)}</dd>`:'';
+// ---- avatar69 -> avatar70: 3D emoji (Microsoft Fluent Emoji, MIT) from avatars.webp plus the chibi mascots in mascots.webp (robot, dino, shark, cat), chosen by the person's answers ----
+const WHO=['ผู้ชาย','ผู้หญิง','หุ่นยนต์','ไดโนเสาร์','ฉลาม','แมว'],SKINS=['#fbdccb','#e2a581','#a9715a','#6e4238'],ROLE=['ฮีโร่','นักบินอวกาศ','สายเทค','ครู','นักวิทย์','ศิลปิน'];
+const BEAST=56,CUP=60,FACE=61,CLOUD=65,MEDAL=66,STAR=67,TOOL=68; // cells in avatars.webp, 10 per row, 8 rows
+const PET=[2,0,1,3]; // row in mascots.webp for หุ่นยนต์ ไดโนเสาร์ ฉลาม แมว; column 0 = this year, 1-6 = ROLE, 7 = joyful
+const look=a=>{const l={who:3,skin:1,role:0,...(a.avatar||{})};if(!WHO[l.who])l.who=3;return l};
+const em=(i,x,y,w)=>`<i style="left:${x}%;top:${y}%;width:${w}%;background-position:${i%10/9*100}% ${Math.floor(i/10)/7*100}%"></i>`;
+const count=a=>Math.max(1,a.goals.filter(g=>g.what).length);
+const pet=(who,col)=>`<b class="pet" style="background-position:${col/7*100}% ${PET[who-2]/3*100}%"></b>`; // small, for the picker
+const big=(who,col)=>`<b class="pet" style="background-image:url(mascot-${['robot','dino','shark','cat'][who-2]}.webp);background-position:${col%4/3*100}% ${col>3?100:0}%"></b>`;
+function fig(a,next){
+ const l=look(a),n=Math.min(3,(a.ptype||[]).length),g=count(a),s=a.score||5,m=l.who>1,body=next?8+l.role*8+l.who*4+l.skin:l.who*4+l.skin;
+ return next?`<div class="fig" role="img" aria-label="ปี 2570 ${WHO[l.who]} เป็น${ROLE[l.role]} มีดาว ${g} ดวงแทนเป้าหมาย">${m?big(l.who,1+l.role):em(body,6,14,88)}${[[80,2],[0,8],[84,34]].slice(0,g).map(([x,y])=>em(STAR,x,y,17)).join('')}${m?'':em(TOOL+l.role,68,66,32)}</div>`
+ :`<div class="fig" role="img" aria-label="ปี 2569 คะแนน ${s} เต็ม 10 มีเมฆฝน ${n} ก้อนแทนปัญหา">${[[78,0],[0,0],[84,28]].slice(0,m?Math.min(n,1):n).map(([x,y])=>em(CLOUD,x,y,22)).join('')}${m?big(l.who,s>8?7:0):em(body,6,14,88)}</div>`}
+const cheer=(a,next)=>{const n=(a.ptype||[]).length,g=count(a),s=a.score||5;
+ return next?(g>1?`ปีหน้ามี ${g} เป้าหมายรออยู่ ไปทีละก้าว คุณทำได้`:'ปีหน้ามีเป้าหมายที่ชัดแล้ว ลุยเลย คุณทำได้')
+ :s<4?'ปีนี้หนักจริงๆ แต่คุณผ่านมาได้ เก่งมากนะ':s<7?'ปีนี้มีทั้งวันดีและวันเหนื่อย แล้วคุณก็มาถึงตรงนี้':n>1?`ฝ่ามา ${n} เรื่องยาก แล้วยังทำได้ดีขนาดนี้ ภูมิใจได้เลย`:'ปีนี้คุณทำได้ดีมาก ภูมิใจในตัวเองได้เลย'};
+// The avatar's name: character + a title earned this year (from the score) or aimed for next year (from the role).
+const title=(a,next)=>{const l=look(a),s=a.score||5;return ['หนุ่ม','สาว',...WHO.slice(2)][l.who]+(next?['ยอดฮีโร่','ทะยานฟ้า','สายเทค','นักปั้นคน','นักทดลอง','นักสร้าง'][l.role]:s<4?'ใจสู้':s<7?'สายอึด':s<9?((a.ptype||[]).length>1?'ฝ่าพายุ':'มือฉมัง'):'ตัวท็อป')};
+const face=s=>FACE+(s<4?0:s<7?1:s<9?2:3);
+const badge=(i,t)=>`<span class="badge"><i style="background-position:${i%10/9*100}% ${Math.floor(i/10)/7*100}%"></i>${esc(t)}</span>`;
+const duo=a=>{const s=a.score||5,n=(a.ptype||[]).length,one=(y,next,few,i,l,v)=>`<section class="y${y}"><h2>${title(a,next)}<small>ปี 25${y}</small></h2>${fig(a,next)}<p class="cheer">${cheer(a,next)}</p><div class="badges">${few}</div>${v?`<div class="won">${badge(i,l)}<p class="bit">${esc(v)}</p></div>`:''}</section>`;return `<div class="duo">${one(69,0,badge(face(s),`${s} เต็ม 10`)+(n?badge(CLOUD,`ผ่านมา ${n} เรื่อง`):''),MEDAL,'ได้เหรียญจาก',a.proud)}${one(70,1,badge(STAR,`${count(a)} เป้าหมาย`)+badge(TOOL+look(a).role,ROLE[look(a).role]),TOOL+1,'ก้าวแรก',a.goals[0]?.first)}</div>`};
+let mine;const picks=a=>{mine=a;const l=look(a),b=(k,i,t,st='')=>`<button type="button" id="av-${k}-${i}" data-av="${k}" data-i="${i}" role="radio" aria-checked="${l[k]===i}" ${st}>${t}</button>`,set=(t,k,o)=>`<fieldset class="q"><legend>${t}</legend><div class="chips" style="margin-top:8px">${o.map((x,i)=>b(k,i,x)).join('')}</div></fieldset>`;
+ return `<button type="button" id="snap" class="snap">บันทึกภาพไว้อวดกัน</button><h2 class="dress">แต่ง avatar ให้เป็นตัวเอง</h2>${set('ปีหน้าอยากเป็น','role',ROLE)}${set('ตัวละคร','who',WHO.map((t,i)=>(i>1?pet(i,7):em(i*4+l.skin,0,0,0))+t))}${l.who>1?'':`<fieldset class="q"><legend>สีผิว</legend><div class="sw">${SKINS.map((c,i)=>b('skin',i,'',`style="background:${c}!important" aria-label="สีผิว ${i+1}"`)).join('')}</div></fieldset>`}`};
+// The picture to keep: both characters on a dusk-to-sunrise hill, no words on it.
+const pic=u=>new Promise((ok,no)=>{const m=new Image;m.onload=()=>ok(m);m.onerror=no;m.src=u});
+async function card(a){
+ const W=1080,H=1350,c=document.createElement('canvas'),x=c.getContext('2d');c.width=W;c.height=H-150;x.translate(0,-150);
+ const l=look(a),m=l.who>1,em=await pic('avatars.webp'),ch=m&&await pic(`mascot-${['robot','dino','shark','cat'][l.who-2]}.webp`);
+ const fill=(s,f)=>{x.fillStyle=s;x.beginPath();f();x.fill()},grad=(g,...s)=>{s.forEach(([o,k])=>g.addColorStop(o,k));return g};
+ x.fillStyle=grad(x.createLinearGradient(0,150,W,H*.75),[0,'#3b2b78'],[.34,'#7d5fc0'],[.62,'#f08fa6'],[.85,'#ffc46b'],[1,'#ffe19a']);x.fillRect(0,0,W,H);
+ let r=7;const rnd=()=>(r=r*16807%2147483647)/2147483647;
+ for(let i=0;i<90;i++){const px=rnd()*W,py=rnd()*640,s=1+rnd()*3;x.globalAlpha=Math.max(0,1-px/760)*(.35+rnd()*.65);fill('#fff',()=>x.arc(px,py,s,0,7))}
+ x.globalAlpha=1;
+ const sx=770,sy=640;x.fillStyle=grad(x.createRadialGradient(sx,sy,60,sx,sy,620),[0,'rgba(255,246,205,.95)'],[.45,'rgba(255,226,140,.45)'],[1,'rgba(255,226,140,0)']);x.fillRect(0,0,W,H);
+ x.save();x.translate(sx,sy);for(let i=0;i<20;i++){x.rotate(Math.PI/10);fill('rgba(255,255,255,.13)',()=>{x.moveTo(0,0);x.lineTo(1500,-103);x.lineTo(1500,103)})}x.restore();
+ fill('#fff3c4',()=>x.arc(sx,sy,290,0,7));
+ const cloud=(px,py,s,k)=>{x.save();x.translate(px,py);x.scale(s,s);fill(k,()=>{for(const [u,v,q] of [[0,0,46],[56,-26,60],[122,-8,50],[168,10,34]]){x.moveTo(u+q,v);x.arc(u,v,q,0,7)}x.rect(0,-4,170,48)});x.restore()};
+ cloud(70,390,1,'rgba(255,255,255,.28)');cloud(800,290,1.1,'rgba(255,255,255,.6)');cloud(400,250,.7,'rgba(255,255,255,.35)');
+ const hill=(y,k,...p)=>fill(k,()=>{x.moveTo(0,H);x.lineTo(0,y);x.bezierCurveTo(...p,W,y-40);x.lineTo(W,H)});
+ hill(960,'#8a63b8',260,820,640,1040);hill(1060,'#5f4596',340,960,700,1130);
+ hill(1130,grad(x.createLinearGradient(0,0,W,0),[0,'#3f2f78'],[.55,'#6a56a8'],[1,'#c99a4a']),300,1060,760,1180);
+ const put=(im,cols,rows,i,px,base,w,foot)=>{const s=im.width/cols;x.save();x.filter='none';x.shadowColor='rgba(30,16,60,.4)';x.shadowBlur=26;x.shadowOffsetY=12;x.drawImage(im,i%cols*s,Math.floor(i/cols)*im.height/rows,s,im.height/rows,px-w/2,base-w*foot,w,w);x.restore()};
+ const floor=(px,py,w)=>{x.save();x.translate(px,py);x.scale(1,.16);x.fillStyle=grad(x.createRadialGradient(0,0,0,0,0,w),[0,'rgba(25,14,52,.55)'],[1,'rgba(25,14,52,0)']);x.fillRect(-w,-w,2*w,2*w);x.restore()};
+ floor(290,1150,230);floor(745,1235,320);
+ if(m){put(ch,4,2,(a.score||5)>8?7:0,290,1150,500,.955);put(ch,4,2,1+l.role,745,1235,690,l.role>2?.915:.955)}
+ else{put(em,10,8,l.who*4+l.skin,275,1165,390,.96);put(em,10,8,8+l.role*8+l.who*4+l.skin,745,1245,600,.96)}
+ for(const [px,py,w] of [[985,470,110],[520,520,84],[600,330,58]])put(em,10,8,STAR,px,py,w,.5);
+ return c}
+async function snap(b){
+ b.disabled=true;
+ try{const c=await card(mine),url=c.toDataURL('image/jpeg',.92),blob=await new Promise(o=>c.toBlob(o,'image/jpeg',.92)),name='avatar-2569-2570.jpg',file=new File([blob],name,{type:'image/jpeg'});
+  const inLine=/ Line\//i.test(navigator.userAgent),touch=matchMedia('(pointer:coarse)').matches,share=touch&&navigator.canShare?.({files:[file]});
+  const d=document.createElement('dialog');d.className='shot';d.setAttribute('aria-label','ภาพของคุณ');
+  d.innerHTML=`<img alt="ภาพตัวละครของคุณในปี 2569 และปี 2570"><p>${touch?'กดค้างที่ภาพ แล้วเลือกบันทึก':'ภาพพร้อมแล้ว เอาไปอวดกันได้เลย'}</p><div class="go"><button type="button" data-x>ปิด</button>${inLine&&!share?'':`<button type="button" class="p" data-s>${share?'บันทึกหรือแชร์':'บันทึกภาพ'}</button>`}</div>`;
+  d.querySelector('img').src=url;d.onclose=()=>{d.remove();$('snap')?.focus()};
+  d.onclick=async e=>{if(e.target==d||e.target.closest('[data-x]'))return d.close();if(!e.target.closest('[data-s]'))return;
+   try{if(share)return await navigator.share({files:[file]});
+    const dl=window.claude?.use&&await window.claude.use('downloads');if(dl)return await dl.save({filename:name,data:blob});
+    const k=document.createElement('a');k.href=URL.createObjectURL(blob);k.download=name;k.click()}
+   catch(x){if(x?.name!='AbortError')d.querySelector('p').textContent=touch?'กดค้างที่ภาพ แล้วเลือกบันทึก':'ยังไม่ได้บันทึก ลองคลิกขวาที่ภาพ แล้วเลือกบันทึกรูปภาพ'}};
+  document.body.append(d);d.showModal()}
+ catch(x){b.textContent='สร้างภาพไม่สำเร็จ กดเพื่อลองอีกครั้ง'}
+ b.disabled=false}
+document.addEventListener('click',e=>{const b=e.target.closest('#snap');if(b)snap(b)});
+// ---- end avatar ----
+const read=a=>{const all=STEPS.flatMap(s=>s.q||[]),pick=(...k)=>k.map(x=>row(all.find(q=>q.k==x).l,all.find(q=>q.k==x).w?[a[x+'_who'],a[x]].filter(Boolean).join('\n'):a[x])).join('');
+ const talk=pick('talk','need','change');
+ return (talk?`<section class="talk"><h2>หัวข้อสำหรับคุย 1-1</h2><dl>${talk}</dl></section>`:'')+
+ `<section class="sec"><h2>เป้าหมายปี 2570</h2><dl>${a.goals.filter(g=>g.what).map((g,i)=>`<dt>เป้าหมายที่ ${i+1}${g.when?' · '+esc(g.when):''}</dt><dd><b>${esc(g.what)}</b>${g.measure?'\nวัดจาก: '+esc(g.measure):''}${g.first?'\nก้าวแรก: '+esc(g.first):''}</dd>`).join('')}</dl></section>`+
+ [['ปัญหาที่เจอ','ptype','problem','tried'],['Reflection 2569','score','score_why','proud','redo'],['ตัวเขาเอง','strength','drain','skill'],['คนที่ทำได้ดี','keep']].map(([h,...k])=>{const b=pick(...k);return b?`<section class="sec"><h2>${h}</h2><dl>${b}</dl></section>`:''}).join('')};
+const head=(t,l)=>{$('ttl').textContent=t;$('lead').textContent=l;$('bar').hidden=true};
+const stop=(t,l,msg)=>{head(t,l);$('m').innerHTML=`<p class="note">${esc(msg)}</p><div class="go"><button type="button" class="p" id="close">กลับไปที่แชท</button></div>`};
+function people(){
+ const p=PEOPLE.slice().sort((a,b)=>!!b.answers-!!a.answers||(b.at||'').localeCompare(a.at||'')||(b.linked-a.linked)),n=p.filter(x=>x.answers).length;
+ head(`ส่งแล้ว ${n} จาก ${p.length} คน`,'แตะชื่อเพื่ออ่านสรุปก่อนคุย 1-1 คุณเห็นหน้านี้คนเดียว');
+ $('m').innerHTML=p.map(x=>`<${x.answers?`button type="button" data-emp="${esc(x.emp)}"`:'div'} class="who${x.answers?'':' no'}"><span><b>${esc(x.nick)}</b><small>${esc([x.site,x.position].filter(Boolean).join(' · '))}</small></span><span>${x.answers?esc(when(x.at)):x.linked?'ยังไม่ส่ง':'ยังไม่ยืนยันตัวตนใน LINE'}</span></${x.answers?'button':'div'}>`).join('')}
+function person(x){head(x.nick,`ส่งเมื่อ ${when(x.at)}`);$('m').innerHTML=duo(x.answers)+read(x.answers)+'<div class="go"><button type="button" id="list">กลับไปรายชื่อ</button></div>'}
+function draw(){
+ const st=STEPS[S.step];
+ if(S.done){head('จากปีนี้ สู่ปีหน้า','');$('m').innerHTML=duo(S.a)+picks(S.a)+`<p class="note">ส่งเรียบร้อยเมื่อ ${when(S.at)} หัวหน้าจะอ่านก่อนนัดคุย 1-1 ถ้านึกอะไรออกเพิ่ม แก้แล้วส่งใหม่ได้</p><div class="go"><button type="button" id="edit">แก้คำตอบ</button><button type="button" class="p" id="close">กลับไปที่แชท</button></div>`;return}
+ head('Year-End Reflection & Goal Setting','');
+ $('bar').hidden=false;$('bar').innerHTML=STEPS.map((_,i)=>`<i class="${i<=S.step?'on':''}"></i>`).join('');$('bar').setAttribute('aria-label',`ขั้นที่ ${S.step+1} จาก ${STEPS.length}`);
+ $('m').innerHTML=`<form id="f" novalidate><h2>${st.h}</h2><p class="sub">${st.s}</p>${st.goals?goals():st.q.map(field).join('')}<p class="err" id="err" role="alert"></p><div class="go">${S.step?'<button type="button" id="back">ย้อนกลับ</button>':''}<button class="p" id="next">${S.step==STEPS.length-1?'ส่งคำตอบ':'ถัดไป'}</button></div><p class="save">ขั้นที่ ${S.step+1} จาก ${STEPS.length}</p></form>`}
+const go=()=>{save();draw();scrollTo(0,0)};
+$('m').addEventListener('input',e=>{const d=e.target.dataset;if(d.k)S.a[d.k]=e.target.value;else if(d.g)S.a.goals[d.g][d.f]=e.target.value;else return;save()});
+$('m').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||busy)return;const d=b.dataset;
+ if(b.id=='close'){try{liff.closeWindow()}catch(e){history.back()}}
+ else if(d.emp){person(PEOPLE.find(x=>x.emp==d.emp));scrollTo(0,0)}else if(b.id=='list'){people();scrollTo(0,0)}
+ else if(d.k){const q=STEPS[S.step].q.find(q=>q.k==d.k);if(q.t=='ten')S.a[d.k]=S.a[d.k]===+d.i+1?null:+d.i+1;else{const x=q.o[d.i],l=S.a[d.k]||[];S.a[d.k]=l.includes(x)?l.filter(y=>y!=x):[...l,x]}save();draw();$(b.id).focus({preventScroll:true})}
+ else if(d.av){S.a.avatar={...look(S.a),[d.av]:+d.i};save();draw();$(b.id).focus({preventScroll:true});clearTimeout(avT);avT=setTimeout(()=>call('avatar',{avatar:S.a.avatar}).catch(()=>{}),600)}
+ else if(d.del){S.a.goals.splice(d.del,1);save();draw()}
+ else if(b.id=='add'){S.a.goals.push({});save();draw();$(`g${S.a.goals.length-1}what`).focus()}
+ else if(b.id=='back'){S.step--;go()}else if(b.id=='edit'){S.done=0;S.step=0;go()}});
+const missing=st=>{const no=v=>!(typeof v=='string'?v.trim():Array.isArray(v)?v.length:v);
+ if(st.goals){for(const [i,g] of S.a.goals.entries())for(const k of ['what','measure','first','when'])if(no(g[k]))return `g${i}${k}`;return null}
+ for(const q of st.q){if(q.w&&no(S.a[q.k+'_who']))return q.k+'_who';if(no(S.a[q.k]))return q.t?q.k+'-0':q.k}return null};
+const flag=id=>{const e=$('err'),f=$(id);e.textContent='ข้อนี้ยังว่างอยู่ ต้องกรอกทุกข้อ';f.closest('.q,.goal').append(e);f.focus()};
+$('m').addEventListener('submit',async e=>{e.preventDefault();if(busy)return;
+ const last=S.step==STEPS.length-1,at=last?STEPS.findIndex(missing):missing(STEPS[S.step])?S.step:-1;
+ if(at>=0){if(at!=S.step){S.step=at;go()}flag(missing(STEPS[at]));return}
+ if(!last){S.step++;go();return}
+ busy=true;$('next').disabled=true;$('next').textContent='กำลังส่ง…';
+ let r;try{r=await call('submit',{answers:S.a})}catch(e){r={error:'ส่งไม่สำเร็จ เช็กอินเทอร์เน็ตแล้วกดส่งอีกครั้ง'}}
+ busy=false;
+ if(!r.ok){$('next').disabled=false;$('next').textContent='ส่งคำตอบ';$('err').textContent=(r.error||'ส่งไม่สำเร็จ ลองใหม่อีกครั้ง')+' คำตอบยังอยู่ในเครื่องนี้';return}
+ S={a:r.answers,step:0,done:1,at:r.at};go()});
+async function call(a,body={}){const r=await fetch(`${API}?a=${a}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({idToken:token,...body})});return r.json()}
+async function start(){
+ head('กำลังเปิด…','กำลังเชื่อมต่อ LINE');
+ try{
+  const c=await(await fetch(`${API}?a=config`)).json();await liff.init({liffId:c.liffId});
+  if(!liff.isLoggedIn()){liff.login({redirectUri:location.href});return}
+  token=liff.getIDToken();const me=await call('me');
+  if(!me.ok)return stop('ยังใช้ไม่ได้','',me.reason=='not_linked'?'บัญชี LINE นี้ยังไม่ได้ยืนยันตัวตนทีมงาน กลับไปที่แชท iDEKTEP Internal แล้วกด "ทีมงาน" เพื่อยืนยันตัวตนก่อน':me.reason=='not_member'?'รอบนี้เปิดให้ทีม Full-time ในแผนกกรอกก่อน':me.error||'เกิดข้อผิดพลาด กรุณาลองใหม่');
+  if(me.role=='reader'){PEOPLE=me.people;return people()}
+  ME=me;KEY='reflect2570-'+me.emp;let o=null;try{o=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+  // An unfinished draft on this phone wins; otherwise show what was last sent.
+  if(o?.a?.goals?.length&&!o.done)S=o;else if(me.answers)S={a:me.answers,step:0,done:1,at:me.at};
+  if(!S.a.goals?.length)S.a.goals=[{}];
+  draw();
+ }catch(e){stop('เชื่อมต่อไม่สำเร็จ','','เปิดหน้านี้จากแอป LINE บนมือถือ แล้วลองใหม่อีกครั้ง')}}
+start();
+}</script></body></html>

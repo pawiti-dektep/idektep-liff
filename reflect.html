@@ -44,6 +44,7 @@ dl{margin:0}dt{color:var(--mut);font-size:15px;margin-top:16px}dd{margin:2px 0 0
 </style><script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 </head><body>
 <header><div class="in"><h1 id="ttl"></h1><p id="lead"></p><div class="bar" id="bar" role="img"></div></div></header>
+<div class="in" id="try" style="padding-top:20px" hidden><p class="note" style="margin:0"><b>โหมดลอง</b> ทีมงานเห็นแบบนี้ทุกหน้า คำตอบในโหมดนี้จะไม่ถูกส่งหรือบันทึก</p><div class="go" style="margin-top:10px"><button type="button" id="tryend">กลับไปรายชื่อ</button><button type="button" id="tryfill">เติมคำตอบตัวอย่าง</button></div></div>
 <main class="in" id="m"></main>
 <script>{
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
@@ -157,7 +158,7 @@ const stop=(t,l,msg)=>{head(t,l);$('m').innerHTML=`<p class="note">${esc(msg)}</
 function people(){
  const p=PEOPLE.slice().sort((a,b)=>!!b.answers-!!a.answers||(b.at||'').localeCompare(a.at||'')||(b.linked-a.linked)),n=p.filter(x=>x.answers).length;
  head(`ส่งแล้ว ${n} จาก ${p.length} คน`,'แตะชื่อเพื่ออ่านสรุปก่อนคุย 1-1 คุณเห็นหน้านี้คนเดียว');
- $('m').innerHTML=p.map(x=>`<${x.answers?`button type="button" data-emp="${esc(x.emp)}"`:'div'} class="who${x.answers?'':' no'}"><span><b>${esc(x.nick)}</b><small>${esc([x.site,x.position].filter(Boolean).join(' · '))}</small></span><span>${x.answers?esc(when(x.at)):x.linked?'ยังไม่ส่ง':'ยังไม่ยืนยันตัวตนใน LINE'}</span></${x.answers?'button':'div'}>`).join('')}
+ $('m').innerHTML='<div class="go"><button type="button" class="p" id="trial">ลองทำแบบทีมงาน</button></div>'+p.map(x=>`<${x.answers?`button type="button" data-emp="${esc(x.emp)}"`:'div'} class="who${x.answers?'':' no'}"><span><b>${esc(x.nick)}</b><small>${esc([x.site,x.position].filter(Boolean).join(' · '))}</small></span><span>${x.answers?esc(when(x.at)):x.linked?'ยังไม่ส่ง':'ยังไม่ยืนยันตัวตนใน LINE'}</span></${x.answers?'button':'div'}>`).join('')}
 function person(x){head(x.nick,`ส่งเมื่อ ${when(x.at)}`);$('m').innerHTML=duo(x.answers)+read(x.answers)+'<div class="go"><button type="button" id="list">กลับไปรายชื่อ</button></div>'}
 function draw(){
  const st=STEPS[S.step];
@@ -188,7 +189,14 @@ $('m').addEventListener('submit',async e=>{e.preventDefault();if(busy)return;
  busy=false;
  if(!r.ok){$('next').disabled=false;$('next').textContent='ส่งคำตอบ';$('err').textContent=(r.error||'ส่งไม่สำเร็จ ลองใหม่อีกครั้ง')+' คำตอบยังอยู่ในเครื่องนี้';return}
  S={a:r.answers,step:0,done:1,at:r.at};go()});
-async function call(a,body={}){const r=await fetch(`${API}?a=${a}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({idToken:token,...body})});return r.json()}
+// Trial run for the reader: same pages as the team, nothing leaves the phone.
+let TRY=0;
+const trial=on=>{TRY=on;$('try').hidden=!on;KEY='reflect-trial';S={a:{goals:[{}]},step:0,done:0};if(on)go();else{try{localStorage.removeItem(KEY)}catch(e){}people();scrollTo(0,0)}};
+$('m').addEventListener('click',e=>{if(e.target.id=='trial')trial(1)});
+$('tryend').onclick=()=>trial(0);
+$('tryfill').onclick=()=>{const t='ตัวอย่างคำตอบ',a=S.a;a.goals=[{what:t,measure:t,first:t,when:Q[0]}];
+ for(const q of STEPS.flatMap(s=>s.q||[])){a[q.k]=q.t=='ten'?8:q.t?[q.o[0],q.o[2]]:t;if(q.w)a[q.k+'_who']='เพื่อนร่วมทีม'}go()};
+async function call(a,body={}){if(TRY)return{ok:true,answers:body.answers,at:new Date().toISOString()};const r=await fetch(`${API}?a=${a}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({idToken:token,...body})});return r.json()}
 async function start(){
  head('กำลังเปิด…','กำลังเชื่อมต่อ LINE');
  try{
